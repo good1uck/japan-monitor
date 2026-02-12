@@ -11,7 +11,8 @@ const wsRelayUrl = import.meta.env.VITE_WS_RELAY_URL || '';
 const railwayBaseUrl = wsRelayUrl
   ? wsRelayUrl.replace('wss://', 'https://').replace('ws://', 'http://').replace(/\/$/, '')
   : '';
-const railwayRss = (url: string) =>
+// @ts-expect-error kept for Railway proxy fallback
+const _railwayRss = (url: string) =>
   railwayBaseUrl ? `${railwayBaseUrl}/rss?url=${encodeURIComponent(url)}` : rss(url);
 
 // Source tier system for prioritization (lower = more authoritative)
@@ -20,64 +21,94 @@ const railwayRss = (url: string) =>
 // Tier 3: Specialty sources - domain expertise
 // Tier 4: Aggregators & blogs - useful but less authoritative
 export const SOURCE_TIERS: Record<string, number> = {
-  // Tier 1 - Wire Services
-  'Reuters': 1,
-  'AP News': 1,
-  'AFP': 1,
-  'Bloomberg': 1,
+  // Tier 1 - Wire Services & Official Japan Sources
+  'NHK World': 1,
+  'NHK Politics': 1,
+  'NHK International': 1,
+  'NHK Business': 1,
+  'NHK Science': 1,
+  'NHK Society': 1,
+  'Kyodo News': 1,
+  'Reuters Japan': 1,
+  'Nikkei Asia': 1,
+  'Nikkei': 1,
+  'Japan MOD': 1,
+  'BOJ News': 1,
+  'JMA Earthquakes': 1,
 
   // Tier 2 - Major Outlets
-  'BBC World': 2,
-  'BBC Middle East': 2,
-  'Guardian World': 2,
-  'Guardian ME': 2,
-  'NPR News': 2,
-  'CNN World': 2,
-  'CNBC': 2,
-  'MarketWatch': 2,
-  'Al Jazeera': 2,
-  'Financial Times': 2,
-  'Politico': 2,
-  'Reuters World': 1,
-  'Reuters Business': 1,
-  'OpenAI News': 3,
+  'Japan Times': 2,
+  'Japan Today': 2,
+  'Mainichi': 2,
+  'Asahi Shimbun': 2,
+  'Bloomberg Japan': 2,
+  'Nikkei Markets': 2,
+  'Japan Economy': 2,
+  'Yahoo Japan News': 2,
+  'Yahoo Japan World': 2,
+  'Yahoo Japan Biz': 2,
+  'Yahoo Japan IT': 2,
+  'Yahoo Japan Science': 2,
+  'Yahoo Japan Top': 2,
 
-  // Tier 1 - Official Government & International Orgs
-  'White House': 1,
-  'State Dept': 1,
-  'Pentagon': 1,
-  'UN News': 1,
-  'CISA': 1,
-  'Treasury': 2,
-  'DOJ': 2,
-  'DHS': 2,
-  'CDC': 2,
-  'FEMA': 2,
+  // Tier 2 - Security & Regional
+  'Japan Defense': 2,
+  'Okinawa Military': 2,
+  'US-Japan Alliance': 2,
+  'North Korea Threat': 2,
+  'Taiwan Strait': 2,
+  'China-Japan': 2,
+  'Korea-Japan': 2,
 
   // Tier 3 - Specialty
+  'Senkaku/Diaoyu': 3,
+  'Indo-Pacific': 3,
+  'Japan Tech': 3,
+  'Japan AI': 3,
+  'Semiconductor Japan': 3,
+  'Japan Startups': 3,
+  'Japan Weather': 3,
+  'Volcano Japan': 3,
+  'Nuclear Japan': 3,
+  'Japan Society': 3,
+  'Japan Culture': 3,
+  'Japan Politics': 3,
+  'Japan Energy': 3,
+  'Japan Trade': 3,
+
+  // Tier 3 - Think Tanks
+  'CSIS Japan': 3,
+  'Brookings Japan': 3,
+  'Carnegie Japan': 3,
+  'RIETI': 3,
+  'The Diplomat Japan': 3,
+  'IISS Japan': 3,
+
+  // Regional Asia
+  'Regional Asia': 3,
+
+  // Tier 3 - Defense (from INTEL_SOURCES)
   'Defense One': 3,
   'Breaking Defense': 3,
   'The War Zone': 3,
   'Defense News': 3,
   'Janes': 3,
-  'Foreign Policy': 3,
-  'The Diplomat': 3,
-  'Bellingcat': 3,
-  'Krebs Security': 3,
-  'Federal Reserve': 3,
-  'SEC': 3,
-  'MIT Tech Review': 3,
-  'Ars Technica': 3,
-  'Atlantic Council': 3,
-  'Foreign Affairs': 3,
-  'CrisisWatch': 3,
   'CSIS': 3,
   'RAND': 3,
   'Brookings': 3,
+  'Bellingcat': 3,
+  'Krebs Security': 3,
+
+  // Think Tanks & International
+  'Foreign Policy': 3,
+  'Foreign Affairs': 3,
+  'Atlantic Council': 3,
   'Carnegie': 3,
+  'Chatham House': 3,
+
+  // Tier 1 - International Orgs
   'IAEA': 1,
   'WHO': 1,
-  'UNHCR': 1,
   'Xinhua': 3,
   'TASS': 3,
   'Layoffs.fyi': 3,
@@ -314,106 +345,49 @@ export function isStateAffiliatedSource(sourceName: string): boolean {
 
 const FULL_FEEDS: Record<string, Feed[]> = {
   politics: [
-    { name: 'BBC World', url: rss('https://feeds.bbci.co.uk/news/world/rss.xml') },
-    { name: 'NPR News', url: rss('https://feeds.npr.org/1001/rss.xml') },
-    { name: 'Guardian World', url: rss('https://www.theguardian.com/world/rss') },
-    { name: 'AP News', url: rss('https://news.google.com/rss/search?q=site:apnews.com&hl=en-US&gl=US&ceid=US:en') },
-    { name: 'Reuters World', url: rss('https://news.google.com/rss/search?q=site:reuters.com+world&hl=en-US&gl=US&ceid=US:en') },
-    { name: 'Politico', url: rss('https://www.politico.com/rss/politicopicks.xml') },
-    { name: 'The Diplomat', url: rss('https://thediplomat.com/feed/') },
+    { name: 'NHK World', url: rss('https://www3.nhk.or.jp/rss/news/cat0.xml') },
+    { name: 'NHK Politics', url: rss('https://www3.nhk.or.jp/rss/news/cat1.xml') },
+    { name: 'Japan Today', url: rss('https://japantoday.com/feed') },
+    { name: 'Asahi Shimbun', url: rss('https://www.asahi.com/rss/asahi/newsheadlines.rdf') },
+    { name: 'Yahoo Japan News', url: rss('https://news.yahoo.co.jp/rss/topics/domestic.xml') },
+    { name: 'Yahoo Japan World', url: rss('https://news.yahoo.co.jp/rss/topics/world.xml') },
   ],
-  middleeast: [
-    { name: 'BBC Middle East', url: rss('https://feeds.bbci.co.uk/news/world/middle_east/rss.xml') },
-    { name: 'Al Jazeera', url: rss('https://www.aljazeera.com/xml/rss/all.xml') },
-    // AlArabiya blocks cloud IPs (Cloudflare), use Google News fallback
-    { name: 'Al Arabiya', url: rss('https://news.google.com/rss/search?q=site:english.alarabiya.net+when:2d&hl=en-US&gl=US&ceid=US:en') },
-    // Arab News and Times of Israel removed — 403 from cloud IPs
-    { name: 'Guardian ME', url: rss('https://www.theguardian.com/world/middleeast/rss') },
-    { name: 'CNN World', url: rss('http://rss.cnn.com/rss/cnn_world.rss') },
-  ],
-  tech: [
-    { name: 'Hacker News', url: rss('https://hnrss.org/frontpage') },
-    { name: 'Ars Technica', url: rss('https://feeds.arstechnica.com/arstechnica/technology-lab') },
-    { name: 'The Verge', url: rss('https://www.theverge.com/rss/index.xml') },
-    { name: 'MIT Tech Review', url: rss('https://www.technologyreview.com/feed/') },
-  ],
-  ai: [
-    { name: 'AI News', url: rss('https://news.google.com/rss/search?q=(OpenAI+OR+Anthropic+OR+Google+AI+OR+"large+language+model"+OR+ChatGPT)+when:2d&hl=en-US&gl=US&ceid=US:en') },
-    { name: 'VentureBeat AI', url: rss('https://venturebeat.com/category/ai/feed/') },
-    { name: 'The Verge AI', url: rss('https://www.theverge.com/rss/ai-artificial-intelligence/index.xml') },
-    { name: 'MIT Tech Review', url: rss('https://www.technologyreview.com/topic/artificial-intelligence/feed') },
-    { name: 'ArXiv AI', url: rss('https://export.arxiv.org/rss/cs.AI') },
+  security: [
+    { name: 'NHK International', url: rss('https://www3.nhk.or.jp/rss/news/cat6.xml') },
+    { name: 'Yahoo Japan Top', url: rss('https://news.yahoo.co.jp/rss/topics/top-picks.xml') },
+    { name: 'Japan Today', url: rss('https://japantoday.com/feed') },
   ],
   finance: [
-    { name: 'CNBC', url: rss('https://www.cnbc.com/id/100003114/device/rss/rss.html') },
-    { name: 'MarketWatch', url: rss('https://feeds.marketwatch.com/marketwatch/topstories') },
-    { name: 'Yahoo Finance', url: rss('https://finance.yahoo.com/news/rssindex') },
-    { name: 'Financial Times', url: rss('https://www.ft.com/rss/home') },
-    { name: 'Reuters Business', url: rss('https://news.google.com/rss/search?q=site:reuters.com+business+markets&hl=en-US&gl=US&ceid=US:en') },
+    { name: 'Nikkei', url: rss('https://assets.wor.jp/rss/rdf/nikkei/news.rdf') },
+    { name: 'NHK Business', url: rss('https://www3.nhk.or.jp/rss/news/cat4.xml') },
+    { name: 'Yahoo Japan Biz', url: rss('https://news.yahoo.co.jp/rss/topics/business.xml') },
   ],
-  gov: [
-    { name: 'White House', url: rss('https://news.google.com/rss/search?q=site:whitehouse.gov&hl=en-US&gl=US&ceid=US:en') },
-    { name: 'State Dept', url: rss('https://news.google.com/rss/search?q=site:state.gov+OR+"State+Department"&hl=en-US&gl=US&ceid=US:en') },
-    { name: 'Pentagon', url: rss('https://news.google.com/rss/search?q=site:defense.gov+OR+Pentagon&hl=en-US&gl=US&ceid=US:en') },
-    { name: 'Treasury', url: rss('https://news.google.com/rss/search?q=site:treasury.gov+OR+"Treasury+Department"&hl=en-US&gl=US&ceid=US:en') },
-    { name: 'DOJ', url: rss('https://news.google.com/rss/search?q=site:justice.gov+OR+"Justice+Department"+DOJ&hl=en-US&gl=US&ceid=US:en') },
-    { name: 'Federal Reserve', url: rss('https://www.federalreserve.gov/feeds/press_all.xml') },
-    { name: 'SEC', url: rss('https://www.sec.gov/news/pressreleases.rss') },
-    { name: 'CDC', url: rss('https://news.google.com/rss/search?q=site:cdc.gov+OR+CDC+health&hl=en-US&gl=US&ceid=US:en') },
-    { name: 'FEMA', url: rss('https://news.google.com/rss/search?q=site:fema.gov+OR+FEMA+emergency&hl=en-US&gl=US&ceid=US:en') },
-    { name: 'DHS', url: rss('https://news.google.com/rss/search?q=site:dhs.gov+OR+"Homeland+Security"&hl=en-US&gl=US&ceid=US:en') },
-    { name: 'UN News', url: railwayRss('https://news.un.org/feed/subscribe/en/news/all/rss.xml') },
-    { name: 'CISA', url: railwayRss('https://www.cisa.gov/cybersecurity-advisories/all.xml') },
+  tech: [
+    { name: 'NHK Science', url: rss('https://www3.nhk.or.jp/rss/news/cat7.xml') },
+    { name: 'Yahoo Japan IT', url: rss('https://news.yahoo.co.jp/rss/topics/it.xml') },
+    { name: 'Yahoo Japan Science', url: rss('https://news.yahoo.co.jp/rss/topics/science.xml') },
   ],
-  layoffs: [
-    { name: 'Layoffs.fyi', url: rss('https://layoffs.fyi/feed/') },
-    { name: 'TechCrunch Layoffs', url: rss('https://techcrunch.com/tag/layoffs/feed/') },
-    { name: 'Layoffs News', url: rss('https://news.google.com/rss/search?q=(layoffs+OR+"job+cuts"+OR+"workforce+reduction")+when:3d&hl=en-US&gl=US&ceid=US:en') },
+  disaster: [
+    { name: 'NHK World', url: rss('https://www3.nhk.or.jp/rss/news/cat0.xml') },
+    { name: 'Yahoo Japan News', url: rss('https://news.yahoo.co.jp/rss/topics/domestic.xml') },
   ],
-  thinktanks: [
-    { name: 'Foreign Policy', url: rss('https://foreignpolicy.com/feed/') },
-    { name: 'Atlantic Council', url: rss('https://www.atlanticcouncil.org/feed/') },
-    { name: 'Foreign Affairs', url: rss('https://www.foreignaffairs.com/rss.xml') },
-    { name: 'CSIS', url: rss('https://news.google.com/rss/search?q=site:csis.org+when:7d&hl=en-US&gl=US&ceid=US:en') },
-    { name: 'RAND', url: rss('https://news.google.com/rss/search?q=site:rand.org+when:7d&hl=en-US&gl=US&ceid=US:en') },
-    { name: 'Brookings', url: rss('https://news.google.com/rss/search?q=site:brookings.edu+when:7d&hl=en-US&gl=US&ceid=US:en') },
-    { name: 'Carnegie', url: rss('https://news.google.com/rss/search?q=site:carnegieendowment.org+when:7d&hl=en-US&gl=US&ceid=US:en') },
+  regional_asia: [
+    { name: 'NHK International', url: rss('https://www3.nhk.or.jp/rss/news/cat6.xml') },
+    { name: 'Yahoo Japan World', url: rss('https://news.yahoo.co.jp/rss/topics/world.xml') },
   ],
-  crisis: [
-    { name: 'CrisisWatch', url: rss('https://www.crisisgroup.org/rss') },
-    { name: 'IAEA', url: rss('https://www.iaea.org/feeds/topnews') },
-    { name: 'WHO', url: rss('https://www.who.int/rss-feeds/news-english.xml') },
-    { name: 'UNHCR', url: rss('https://news.google.com/rss/search?q=site:unhcr.org+OR+UNHCR+refugees+when:3d&hl=en-US&gl=US&ceid=US:en') },
-  ],
-  regional: [
-    { name: 'Xinhua', url: rss('https://news.google.com/rss/search?q=site:xinhuanet.com+OR+Xinhua+when:1d&hl=en-US&gl=US&ceid=US:en') },
-    { name: 'TASS', url: rss('https://news.google.com/rss/search?q=site:tass.com+OR+TASS+Russia+when:1d&hl=en-US&gl=US&ceid=US:en') },
-    { name: 'Kyiv Independent', url: rss('https://kyivindependent.com/feed/') },
-    { name: 'Moscow Times', url: rss('https://www.themoscowtimes.com/rss/news') },
-  ],
-  africa: [
-    { name: 'Africa News', url: rss('https://news.google.com/rss/search?q=(Africa+OR+Nigeria+OR+Kenya+OR+"South+Africa"+OR+Ethiopia)+when:2d&hl=en-US&gl=US&ceid=US:en') },
-    { name: 'Sahel Crisis', url: rss('https://news.google.com/rss/search?q=(Sahel+OR+Mali+OR+Niger+OR+"Burkina+Faso"+OR+Wagner)+when:3d&hl=en-US&gl=US&ceid=US:en') },
-    { name: 'News24', url: railwayRss('https://feeds.capi24.com/v1/Search/articles/news24/Africa/rss') },
-    { name: 'BBC Africa', url: rss('https://feeds.bbci.co.uk/news/world/africa/rss.xml') },
-  ],
-  latam: [
-    { name: 'Latin America', url: rss('https://news.google.com/rss/search?q=(Brazil+OR+Mexico+OR+Argentina+OR+Venezuela+OR+Colombia)+when:2d&hl=en-US&gl=US&ceid=US:en') },
-    { name: 'BBC Latin America', url: rss('https://feeds.bbci.co.uk/news/world/latin_america/rss.xml') },
-    { name: 'Reuters LatAm', url: rss('https://news.google.com/rss/search?q=site:reuters.com+(Brazil+OR+Mexico+OR+Argentina)+when:3d&hl=en-US&gl=US&ceid=US:en') },
-    { name: 'Guardian Americas', url: rss('https://www.theguardian.com/world/americas/rss') },
-  ],
-  asia: [
-    { name: 'Asia News', url: rss('https://news.google.com/rss/search?q=(China+OR+Japan+OR+Korea+OR+India+OR+ASEAN)+when:2d&hl=en-US&gl=US&ceid=US:en') },
-    { name: 'BBC Asia', url: rss('https://feeds.bbci.co.uk/news/world/asia/rss.xml') },
-    { name: 'South China Morning Post', url: railwayRss('https://www.scmp.com/rss/91/feed/') },
-    { name: 'Reuters Asia', url: rss('https://news.google.com/rss/search?q=site:reuters.com+(China+OR+Japan+OR+Taiwan+OR+Korea)+when:3d&hl=en-US&gl=US&ceid=US:en') },
+  society: [
+    { name: 'NHK Society', url: rss('https://www3.nhk.or.jp/rss/news/cat3.xml') },
+    { name: 'Japan Today', url: rss('https://japantoday.com/feed') },
+    { name: 'Yahoo Japan News', url: rss('https://news.yahoo.co.jp/rss/topics/domestic.xml') },
   ],
   energy: [
-    { name: 'Oil & Gas', url: rss('https://news.google.com/rss/search?q=(oil+price+OR+OPEC+OR+"natural+gas"+OR+pipeline+OR+LNG)+when:2d&hl=en-US&gl=US&ceid=US:en') },
-    { name: 'Nuclear Energy', url: rss('https://news.google.com/rss/search?q=("nuclear+energy"+OR+"nuclear+power"+OR+uranium+OR+IAEA)+when:3d&hl=en-US&gl=US&ceid=US:en') },
-    { name: 'Reuters Energy', url: rss('https://news.google.com/rss/search?q=site:reuters.com+(oil+OR+gas+OR+energy+OR+OPEC)+when:3d&hl=en-US&gl=US&ceid=US:en') },
-    { name: 'Mining & Resources', url: rss('https://news.google.com/rss/search?q=(lithium+OR+"rare+earth"+OR+cobalt+OR+mining)+when:3d&hl=en-US&gl=US&ceid=US:en') },
+    { name: 'NHK Business', url: rss('https://www3.nhk.or.jp/rss/news/cat4.xml') },
+    { name: 'Nikkei', url: rss('https://assets.wor.jp/rss/rdf/nikkei/news.rdf') },
+  ],
+  thinktanks: [
+    { name: 'NHK International', url: rss('https://www3.nhk.or.jp/rss/news/cat6.xml') },
+    { name: 'Asahi Shimbun', url: rss('https://www.asahi.com/rss/asahi/newsheadlines.rdf') },
+    { name: 'Nikkei', url: rss('https://assets.wor.jp/rss/rdf/nikkei/news.rdf') },
   ],
 };
 
@@ -645,43 +619,38 @@ const TECH_FEEDS: Record<string, Feed[]> = {
 export const FEEDS = SITE_VARIANT === 'tech' ? TECH_FEEDS : FULL_FEEDS;
 
 export const INTEL_SOURCES: Feed[] = [
-  // Defense & Security (Tier 1)
+  // Japan Defense & Security - Direct Japanese sources (no Google News)
+  { name: 'NHK International', url: rss('https://www3.nhk.or.jp/rss/news/cat6.xml'), type: 'defense' },
+  { name: 'NHK Politics', url: rss('https://www3.nhk.or.jp/rss/news/cat1.xml'), type: 'defense' },
+  { name: 'Yahoo Japan World', url: rss('https://news.yahoo.co.jp/rss/topics/world.xml'), type: 'defense' },
+  { name: 'Yahoo Japan News', url: rss('https://news.yahoo.co.jp/rss/topics/domestic.xml'), type: 'defense' },
   { name: 'Defense One', url: rss('https://www.defenseone.com/rss/all/'), type: 'defense' },
   { name: 'Breaking Defense', url: rss('https://breakingdefense.com/feed/'), type: 'defense' },
   { name: 'The War Zone', url: rss('https://www.thedrive.com/the-war-zone/rss'), type: 'defense' },
   { name: 'Defense News', url: rss('https://www.defensenews.com/arc/outboundfeeds/rss/?outputType=xml'), type: 'defense' },
-  { name: 'Janes', url: rss('https://news.google.com/rss/search?q=site:janes.com+when:3d&hl=en-US&gl=US&ceid=US:en'), type: 'defense' },
-  { name: 'CSIS', url: rss('https://www.csis.org/analysis?type=analysis'), type: 'defense' },
 
-  // International Relations (Tier 2)
-  { name: 'Chatham House', url: rss('https://news.google.com/rss/search?q=site:chathamhouse.org+when:7d&hl=en-US&gl=US&ceid=US:en'), type: 'intl' },
-  { name: 'ECFR', url: rss('https://ecfr.eu/feed/'), type: 'intl' },
-  { name: 'Foreign Policy', url: rss('https://foreignpolicy.com/feed/'), type: 'intl' },
-  { name: 'Foreign Affairs', url: rss('https://www.foreignaffairs.com/rss.xml'), type: 'intl' },
+  // Japan & Asia Think Tanks
+  { name: 'The Diplomat', url: rss('https://thediplomat.com/feed/'), type: 'intl' },
   { name: 'Atlantic Council', url: rss('https://www.atlanticcouncil.org/feed/'), type: 'intl' },
-  { name: 'Middle East Institute', url: rss('https://www.mei.edu/rss.xml'), type: 'intl' },
 
-  // Think Tanks & Research (Tier 3)
-  { name: 'RAND', url: rss('https://www.rand.org/rss/all.xml'), type: 'research' },
+  // Think Tanks & Research
   { name: 'Brookings', url: rss('https://www.brookings.edu/feed/'), type: 'research' },
-  { name: 'Carnegie', url: rss('https://carnegieendowment.org/rss/'), type: 'research' },
-  { name: 'FAS', url: rss('https://fas.org/feed/'), type: 'research' },
-  { name: 'NTI', url: rss('https://www.nti.org/rss/'), type: 'research' },
 
-  // OSINT & Monitoring (Tier 2)
+  // OSINT & Monitoring
   { name: 'Bellingcat', url: rss('https://www.bellingcat.com/feed/'), type: 'osint' },
   { name: 'Krebs Security', url: rss('https://krebsonsecurity.com/feed/'), type: 'cyber' },
-
-  // Economic & Food Security (Tier 2)
-  { name: 'FAO News', url: rss('https://www.fao.org/rss/home/en/'), type: 'economic' },
 ];
 
 // Keywords that trigger alert status - must be specific to avoid false positives
 export const ALERT_KEYWORDS = [
-  'war', 'invasion', 'military', 'nuclear', 'sanctions', 'missile',
-  'airstrike', 'drone strike', 'troops deployed', 'armed conflict', 'bombing', 'casualties',
-  'ceasefire', 'peace treaty', 'nato', 'coup', 'martial law',
-  'assassination', 'terrorist', 'terror attack', 'cyber attack', 'hostage', 'evacuation order',
+  'missile', 'missile launch', 'north korea', 'dprk', 'pyongyang',
+  'earthquake', 'tsunami', 'typhoon', 'volcanic eruption',
+  'jsdf', 'self-defense force', 'china military', 'senkaku', 'diaoyu',
+  'nuclear', 'fukushima', 'radiation',
+  'cyber attack', 'japan defense', 'us forces japan',
+  'boj', 'bank of japan', 'yen crisis', 'nikkei crash',
+  'evacuation', 'emergency', 'alert', 'warning',
+  'taiwan strait', 'south china sea', 'military exercise',
 ];
 
 // Patterns that indicate non-alert content (lifestyle, entertainment, etc.)

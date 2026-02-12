@@ -11,42 +11,40 @@ const VARIANT_META: Record<string, {
   features: string[];
 }> = {
   world: {
-    title: 'World Monitor - Real-Time Global Intelligence Dashboard',
-    description: 'Real-time global intelligence dashboard with live news, markets, military tracking, infrastructure monitoring, and geopolitical data. OSINT in one view.',
-    keywords: 'global intelligence, geopolitical dashboard, world news, market data, military bases, nuclear facilities, undersea cables, conflict zones, real-time monitoring, situation awareness, OSINT, flight tracking, AIS ships, earthquake monitor, protest tracker, power outages, oil prices, government spending, polymarket predictions',
-    url: 'https://worldmonitor.app/',
-    siteName: 'World Monitor',
+    title: 'Japan Monitor - AI-Powered Japan Intelligence Dashboard',
+    description: 'AI-powered real-time Japan intelligence dashboard with live news, markets, military tracking, disaster monitoring, and geopolitical data.',
+    keywords: 'Japan intelligence, AI dashboard, Japan news, Nikkei, BOJ, JSDF, earthquake Japan, Japan security, East Asia geopolitics, Japan monitor, OSINT Japan',
+    url: 'https://japanmonitor.app/',
+    siteName: 'Japan Monitor',
     features: [
-      'Real-time news aggregation',
-      'Stock market tracking',
-      'Military flight monitoring',
-      'Ship AIS tracking',
-      'Earthquake alerts',
-      'Protest tracking',
-      'Power outage monitoring',
-      'Oil price analytics',
-      'Government spending data',
-      'Prediction markets',
+      'Japan news aggregation',
+      'Nikkei & market tracking',
+      'JSDF & military monitoring',
+      'Ship AIS tracking (Japan waters)',
+      'Earthquake & disaster alerts',
+      'Social unrest tracking',
       'Infrastructure monitoring',
-      'Geopolitical intelligence',
+      'Energy analytics',
+      'BOJ & monetary policy',
+      'Prediction markets',
+      'Regional security intelligence',
+      'Japan geopolitical intelligence',
     ],
   },
   tech: {
-    title: 'Tech Monitor - Real-Time AI & Tech Industry Dashboard',
-    description: 'Real-time AI and tech industry dashboard tracking tech giants, AI labs, startup ecosystems, funding rounds, and tech events worldwide.',
-    keywords: 'tech dashboard, AI industry, startup ecosystem, tech companies, AI labs, venture capital, tech events, tech conferences, cloud infrastructure, datacenters, tech layoffs, funding rounds, unicorns, FAANG, tech HQ, accelerators, Y Combinator, tech news',
-    url: 'https://tech.worldmonitor.app/',
-    siteName: 'Tech Monitor',
+    title: 'Japan Monitor - Tech & Innovation',
+    description: 'Japan technology and innovation dashboard tracking Japanese tech companies, AI research, startup ecosystems, and tech events.',
+    keywords: 'Japan tech, Japanese AI, Japan startups, SoftBank, Rakuten, Sony, Japan innovation, Japan tech industry',
+    url: 'https://japanmonitor.app/tech',
+    siteName: 'Japan Monitor Tech',
     features: [
-      'Tech news aggregation',
-      'AI lab tracking',
+      'Japan tech news',
+      'AI research tracking',
       'Startup ecosystem mapping',
-      'Tech HQ locations',
-      'Conference & event calendar',
-      'Cloud infrastructure monitoring',
-      'Datacenter mapping',
-      'Tech layoff tracking',
-      'Funding round analytics',
+      'Tech company monitoring',
+      'Japan tech events',
+      'Cloud infrastructure',
+      'R&D investment tracking',
       'Tech stock tracking',
       'Service status monitoring',
     ],
@@ -75,9 +73,9 @@ function htmlVariantPlugin(): Plugin {
         .replace(/<meta name="twitter:title" content=".*?" \/>/, `<meta name="twitter:title" content="${meta.title}" />`)
         .replace(/<meta name="twitter:description" content=".*?" \/>/, `<meta name="twitter:description" content="${meta.description}" />`)
         .replace(/"name": "World Monitor"/, `"name": "${meta.siteName}"`)
-        .replace(/"alternateName": "WorldMonitor"/, `"alternateName": "${meta.siteName.replace(' ', '')}"`)
-        .replace(/"url": "https:\/\/worldmonitor\.app\/"/, `"url": "${meta.url}"`)
-        .replace(/"description": "Real-time global intelligence dashboard with live news, markets, military tracking, infrastructure monitoring, and geopolitical data."/, `"description": "${meta.description}"`)
+        .replace(/"alternateName": "JapanMonitor"/, `"alternateName": "${meta.siteName.replace(' ', '')}"`)
+        .replace(/"url": "https:\/\/japanmonitor\.app\/"/, `"url": "${meta.url}"`)
+        .replace(/"description": "AI-powered real-time Japan intelligence dashboard with live news, markets, military tracking, disaster monitoring, and geopolitical data."/, `"description": "${meta.description}"`)
         .replace(/"featureList": \[[\s\S]*?\]/, `"featureList": ${JSON.stringify(meta.features, null, 8).replace(/\n/g, '\n      ')}`);
     },
   };
@@ -87,6 +85,213 @@ function youtubeLivePlugin(): Plugin {
   return {
     name: 'youtube-live',
     configureServer(server) {
+      // RSS Proxy handler (dev only — in prod, api/rss-proxy.js handles this)
+      server.middlewares.use(async (req, res, next) => {
+        if (!req.url?.startsWith('/api/rss-proxy')) {
+          return next();
+        }
+        try {
+          const url = new URL(req.url, 'http://localhost');
+          const feedUrl = url.searchParams.get('url');
+          if (!feedUrl) {
+            res.statusCode = 400;
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ error: 'Missing url parameter' }));
+            return;
+          }
+
+          const controller = new AbortController();
+          const timeout = setTimeout(() => controller.abort(), 15000);
+          try {
+            const feedRes = await fetch(feedUrl, {
+              signal: controller.signal,
+              headers: {
+                'User-Agent': 'Mozilla/5.0 (compatible; JapanMonitor/1.0)',
+                'Accept': 'application/rss+xml, application/xml, text/xml, */*',
+              },
+            });
+            clearTimeout(timeout);
+            if (!feedRes.ok) {
+              res.statusCode = feedRes.status;
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ error: `Feed returned ${feedRes.status}` }));
+              return;
+            }
+            const body = await feedRes.text();
+            const contentType = feedRes.headers.get('content-type') || 'application/xml';
+            res.setHeader('Content-Type', contentType);
+            res.setHeader('Access-Control-Allow-Origin', '*');
+            res.setHeader('Cache-Control', 'public, max-age=300');
+            res.end(body);
+          } catch (fetchErr: unknown) {
+            clearTimeout(timeout);
+            const msg = fetchErr instanceof Error ? fetchErr.message : String(fetchErr);
+            if (msg.includes('abort')) {
+              res.statusCode = 504;
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ error: 'Feed fetch timeout' }));
+            } else {
+              throw fetchErr;
+            }
+          }
+        } catch (error) {
+          console.error('[RSS Proxy Dev] Error:', error);
+          res.statusCode = 500;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ error: 'RSS proxy failed' }));
+        }
+      });
+
+      // G4F AI Summarization handler (dev only — in prod, api/g4f-summarize.js handles this)
+      server.middlewares.use(async (req, res, next) => {
+        if (!req.url?.startsWith('/api/g4f-summarize')) {
+          return next();
+        }
+        if (req.method !== 'POST') {
+          res.statusCode = 405;
+          res.end(JSON.stringify({ error: 'Method not allowed' }));
+          return;
+        }
+        try {
+          const body = await new Promise<string>((resolve) => {
+            let data = '';
+            req.on('data', (chunk: Buffer) => { data += chunk.toString(); });
+            req.on('end', () => resolve(data));
+          });
+          const { headlines, mode = 'brief', geoContext = '', variant = 'full', lang = 'en' } = JSON.parse(body);
+          if (!headlines?.length) {
+            res.statusCode = 400;
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ error: 'Headlines required' }));
+            return;
+          }
+          const headlineText = headlines.slice(0, 8).map((h: string, i: number) => `${i + 1}. ${h}`).join('\n');
+          const intelSection = geoContext ? `\n\n${geoContext}` : '';
+          const isTech = variant === 'tech';
+          const dateCtx = `Current date: ${new Date().toISOString().split('T')[0]}.`;
+          const langMap: Record<string, string> = { en: 'English', ja: '日本語 (Japanese)', zh: '中文 (Chinese)', ko: '한국어 (Korean)' };
+          const outputLang = langMap[lang] || 'English';
+          const langInstruction = `You MUST respond in ${outputLang}.`;
+          let systemPrompt: string;
+          if (mode === 'brief') {
+            systemPrompt = isTech
+              ? `${dateCtx} ${langInstruction}\nThis is a Japan-focused monitor. Summarize the key tech/startup development in 2-3 sentences. Start directly with the subject.`
+              : `${dateCtx} ${langInstruction}\nThis is a Japan-focused monitor. Summarize the key development in 2-3 sentences. Lead with WHAT happened and WHERE. No TV-style openings.`;
+          } else {
+            systemPrompt = `${dateCtx} ${langInstruction}\nThis is a Japan-focused monitor. Provide analysis in 2-3 sentences. Be direct and specific.`;
+          }
+          const g4fRes = await fetch('https://g4f.space/v1/chat/completions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              model: 'gpt-4o-mini',
+              messages: [
+                { role: 'system', content: systemPrompt },
+                { role: 'user', content: `Summarize:\n${headlineText}${intelSection}` },
+              ],
+              temperature: 0.3,
+              max_tokens: 300,
+            }),
+          });
+          if (!g4fRes.ok) throw new Error(`G4F ${g4fRes.status}`);
+          const g4fData = await g4fRes.json();
+          let summary = (g4fData.choices?.[0]?.message?.content || '').trim();
+          // Strip ad/spam lines that g4f sometimes appends
+          summary = summary.replace(/\n*Want best.*$/si, '').replace(/\n*https?:\/\/\S+$/gi, '').trim();
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ summary: summary || '', model: 'gpt-4o-mini', provider: 'g4f', cached: false }));
+        } catch (error) {
+          console.error('[G4F Dev] Error:', error);
+          res.statusCode = 500;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ error: 'G4F failed', fallback: true }));
+        }
+      });
+
+      // G4F Headline Translation handler (dev only — in prod, api/g4f-translate.js handles this)
+      server.middlewares.use(async (req, res, next) => {
+        if (!req.url?.startsWith('/api/g4f-translate')) {
+          return next();
+        }
+        if (req.method !== 'POST') {
+          res.statusCode = 405;
+          res.end(JSON.stringify({ error: 'Method not allowed' }));
+          return;
+        }
+        try {
+          const body = await new Promise<string>((resolve) => {
+            let data = '';
+            req.on('data', (chunk: Buffer) => { data += chunk.toString(); });
+            req.on('end', () => resolve(data));
+          });
+          const { titles, targetLang = 'en' } = JSON.parse(body);
+          if (!titles?.length) {
+            res.statusCode = 400;
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ error: 'titles array required' }));
+            return;
+          }
+          const langMap: Record<string, string> = {
+            en: 'English', ja: 'Japanese', zh: 'Simplified Chinese (中文)', ko: 'Korean (한국어)'
+          };
+          const langName = langMap[targetLang] || 'English';
+          const titlesText = titles.map((t: string, i: number) => `${i + 1}. ${t}`).join('\n');
+          const systemPrompt = [
+            `You are a professional news translator. Translate these Japanese news headlines into ${langName}.`,
+            `Return ONLY a JSON array of translated strings, in the same order. No numbering, no extra text.`,
+            `Keep the translations concise and natural for news headlines.`,
+            `Example output: ["Translated headline 1", "Translated headline 2"]`,
+          ].join('\n');
+          const g4fRes = await fetch('https://g4f.space/v1/chat/completions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              model: 'gpt-4o-mini',
+              messages: [
+                { role: 'system', content: systemPrompt },
+                { role: 'user', content: titlesText },
+              ],
+              temperature: 0.2,
+              max_tokens: 2000,
+            }),
+          });
+          if (!g4fRes.ok) throw new Error(`G4F ${g4fRes.status}`);
+          const g4fData = await g4fRes.json();
+          let content = (g4fData.choices?.[0]?.message?.content || '').trim();
+          content = content.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+          content = content.replace(/\n*Want best.*$/si, '').replace(/\n*https?:\/\/\S+$/gi, '').trim();
+          let translations: string[];
+          try {
+            translations = JSON.parse(content);
+            if (!Array.isArray(translations)) throw new Error('Not an array');
+          } catch {
+            translations = content.split('\n')
+              .map((line: string) => line.replace(/^\d+\.\s*/, '').replace(/^["']|["']$/g, '').trim())
+              .filter(Boolean);
+          }
+          while (translations.length < titles.length) {
+            translations.push(titles[translations.length]);
+          }
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ translations: translations.slice(0, titles.length) }));
+        } catch (error) {
+          console.error('[G4F Translate Dev] Error:', error);
+          res.statusCode = 500;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ error: 'Translation failed', fallback: true }));
+        }
+      });
+
+      // classify-event: no GROQ_API_KEY in dev → return fallback immediately
+      server.middlewares.use((req, res, next) => {
+        if (!req.url?.startsWith('/api/classify-event')) {
+          return next();
+        }
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({ fallback: true }));
+      });
+
+      // YouTube Live detection handler
       server.middlewares.use(async (req, res, next) => {
         if (!req.url?.startsWith('/api/youtube/live')) {
           return next();
@@ -114,6 +319,28 @@ function youtubeLivePlugin(): Plugin {
           res.setHeader('Content-Type', 'application/json');
           res.end(JSON.stringify({ error: 'Failed to fetch', videoId: null }));
         }
+      });
+
+      // Catch-all: any remaining /api/* requests that have no dev handler AND no proxy
+      // Return proper JSON error instead of letting Vite serve HTML
+      server.middlewares.use((req, res, next) => {
+        if (!req.url?.startsWith('/api/')) {
+          return next();
+        }
+        // Skip paths handled by Vite server.proxy
+        const proxyPrefixes = [
+          '/api/yahoo', '/api/coingecko', '/api/polymarket', '/api/earthquake',
+          '/api/jma-weather', '/api/pizzint', '/api/fred-data', '/api/cloudflare-radar',
+          '/api/nga-msi', '/api/acled', '/api/gdelt-geo', '/api/gdelt-doc',
+          '/api/gdelt', '/api/faa', '/api/opensky', '/api/adsb-exchange',
+        ];
+        if (proxyPrefixes.some(p => req.url!.startsWith(p))) {
+          return next();
+        }
+        console.warn(`[Dev] No handler for ${req.url} — returning fallback JSON`);
+        res.statusCode = 503;
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({ error: 'Not available in dev mode', fallback: true }));
       });
     },
   };
@@ -190,6 +417,18 @@ export default defineConfig({
         configure: (proxy) => {
           proxy.on('error', (err) => {
             console.log('Earthquake proxy error:', err.message);
+          });
+        },
+      },
+      // JMA Weather Warnings/Advisories Feed
+      '/api/jma-weather': {
+        target: 'https://www.data.jma.go.jp',
+        changeOrigin: true,
+        timeout: 30000,
+        rewrite: () => '/developer/xml/feed/extra.xml',
+        configure: (proxy) => {
+          proxy.on('error', (err) => {
+            console.log('JMA Weather proxy error:', err.message);
           });
         },
       },
@@ -506,6 +745,16 @@ export default defineConfig({
         target: 'https://api.gdeltproject.org',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api\/gdelt-geo/, '/api/v2/geo/geo'),
+      },
+      // GDELT Doc 2.0 API - Topic intelligence (must come before /api/gdelt)
+      '/api/gdelt-doc': {
+        target: 'https://api.gdeltproject.org',
+        changeOrigin: true,
+        rewrite: (path) => {
+          const idx = path.indexOf('?');
+          const qs = idx >= 0 ? path.substring(idx) : '';
+          return `/api/v2/doc/doc${qs}&mode=artlist&format=json`;
+        },
       },
       // GDELT GEO 2.0 API - Global event data
       '/api/gdelt': {

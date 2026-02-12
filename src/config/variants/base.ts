@@ -53,10 +53,10 @@ export const MONITOR_COLORS = [
 
 // Storage keys - shared
 export const STORAGE_KEYS = {
-  panels: 'worldmonitor-panels',
-  monitors: 'worldmonitor-monitors',
-  mapLayers: 'worldmonitor-layers',
-  disabledFeeds: 'worldmonitor-disabled-feeds',
+  panels: 'japanmonitor-panels',
+  monitors: 'japanmonitor-monitors',
+  mapLayers: 'japanmonitor-layers',
+  disabledFeeds: 'japanmonitor-disabled-feeds',
 } as const;
 
 // Type definitions for variant configs

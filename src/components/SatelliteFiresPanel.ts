@@ -1,5 +1,6 @@
 import { Panel } from './Panel';
 import type { FireRegionStats } from '@/services/firms-satellite';
+import { t } from '@/i18n';
 
 export class SatelliteFiresPanel extends Panel {
   private stats: FireRegionStats[] = [];
@@ -9,7 +10,7 @@ export class SatelliteFiresPanel extends Panel {
   constructor() {
     super({
       id: 'satellite-fires',
-      title: 'Fires',
+      title: t('panelSatelliteFires'),
       showCount: true,
       trackActivity: true,
       infoTooltip: 'NASA FIRMS VIIRS satellite thermal detections across monitored conflict regions. High-intensity = brightness &gt;360K &amp; confidence &gt;80%.',

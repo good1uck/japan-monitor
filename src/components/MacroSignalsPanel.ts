@@ -1,5 +1,6 @@
 import { Panel } from './Panel';
 import { escapeHtml } from '@/utils/sanitize';
+import { t } from '@/i18n';
 
 interface MacroSignalData {
   timestamp: string;
@@ -68,7 +69,7 @@ export class MacroSignalsPanel extends Panel {
   private refreshInterval: ReturnType<typeof setInterval> | null = null;
 
   constructor() {
-    super({ id: 'macro-signals', title: 'Market Radar', showCount: false });
+    super({ id: 'macro-signals', title: t('panelMarketRadar'), showCount: false });
     void this.fetchData();
     this.refreshInterval = setInterval(() => this.fetchData(), 60000);
   }
@@ -87,7 +88,7 @@ export class MacroSignalsPanel extends Panel {
       this.data = await res.json();
       this.error = null;
     } catch (err) {
-      this.error = err instanceof Error ? err.message : 'Failed to fetch';
+      this.error = err instanceof Error ? err.message : t('macroFetchFailed');
     } finally {
       this.loading = false;
       this.renderPanel();
@@ -96,12 +97,12 @@ export class MacroSignalsPanel extends Panel {
 
   private renderPanel(): void {
     if (this.loading) {
-      this.showLoading('Computing signals...');
+      this.showLoading(t('computingSignals'));
       return;
     }
 
     if (this.error || !this.data) {
-      this.showError(this.error || 'No data');
+      this.showError(this.error || t('macroNoData'));
       return;
     }
 
@@ -113,17 +114,17 @@ export class MacroSignalsPanel extends Panel {
     const html = `
       <div class="macro-signals-container">
         <div class="macro-verdict ${verdictClass}">
-          <span class="verdict-label">Overall</span>
+          <span class="verdict-label">${t('overall')}</span>
           <span class="verdict-value">${escapeHtml(d.verdict)}</span>
-          <span class="verdict-detail">${d.bullishCount}/${d.totalCount} bullish</span>
+          <span class="verdict-detail">${t('nOfTotalBullish', d.bullishCount).replace('{total}', String(d.totalCount))}</span>
         </div>
         <div class="signals-grid">
-          ${this.renderSignalCard('Liquidity', s.liquidity.status, formatNum(s.liquidity.value), sparklineSvg(s.liquidity.sparkline, 60, 20, '#4fc3f7'), 'JPY 30d ROC', 'https://www.tradingview.com/symbols/JPYUSD/')}
-          ${this.renderSignalCard('Flow', s.flowStructure.status, `BTC ${formatNum(s.flowStructure.btcReturn5)} / QQQ ${formatNum(s.flowStructure.qqqReturn5)}`, '', '5d returns', null)}
-          ${this.renderSignalCard('Regime', s.macroRegime.status, `QQQ ${formatNum(s.macroRegime.qqqRoc20)} / XLP ${formatNum(s.macroRegime.xlpRoc20)}`, sparklineSvg(d.meta.qqqSparkline, 60, 20, '#ab47bc'), '20d ROC', 'https://www.tradingview.com/symbols/QQQ/')}
-          ${this.renderSignalCard('BTC Trend', s.technicalTrend.status, `$${s.technicalTrend.btcPrice?.toLocaleString() ?? 'N/A'}`, sparklineSvg(s.technicalTrend.sparkline, 60, 20, '#ff9800'), `SMA50: $${s.technicalTrend.sma50?.toLocaleString() ?? '-'} | VWAP: $${s.technicalTrend.vwap30d?.toLocaleString() ?? '-'} | Mayer: ${s.technicalTrend.mayerMultiple ?? '-'}`, 'https://www.tradingview.com/symbols/BTCUSD/')}
-          ${this.renderSignalCard('Hash Rate', s.hashRate.status, formatNum(s.hashRate.change30d), '', '30d change', 'https://mempool.space/mining')}
-          ${this.renderSignalCard('Mining', s.miningCost.status, '', '', 'Hashprice model', null)}
+          ${this.renderSignalCard(t('signalLiquidity'), s.liquidity.status, formatNum(s.liquidity.value), sparklineSvg(s.liquidity.sparkline, 60, 20, '#4fc3f7'), t('detailJpy30dRoc'), 'https://www.tradingview.com/symbols/JPYUSD/')}
+          ${this.renderSignalCard(t('signalFlow'), s.flowStructure.status, `BTC ${formatNum(s.flowStructure.btcReturn5)} / QQQ ${formatNum(s.flowStructure.qqqReturn5)}`, '', t('detail5dReturns'), null)}
+          ${this.renderSignalCard(t('signalRegime'), s.macroRegime.status, `QQQ ${formatNum(s.macroRegime.qqqRoc20)} / XLP ${formatNum(s.macroRegime.xlpRoc20)}`, sparklineSvg(d.meta.qqqSparkline, 60, 20, '#ab47bc'), t('detail20dRoc'), 'https://www.tradingview.com/symbols/QQQ/')}
+          ${this.renderSignalCard(t('signalBtcTrend'), s.technicalTrend.status, `$${s.technicalTrend.btcPrice?.toLocaleString() ?? 'N/A'}`, sparklineSvg(s.technicalTrend.sparkline, 60, 20, '#ff9800'), t('detailBtcTrend').replace('{sma50}', `$${s.technicalTrend.sma50?.toLocaleString() ?? '-'}`).replace('{vwap}', `$${s.technicalTrend.vwap30d?.toLocaleString() ?? '-'}`).replace('{mayer}', String(s.technicalTrend.mayerMultiple ?? '-')), 'https://www.tradingview.com/symbols/BTCUSD/')}
+          ${this.renderSignalCard(t('signalHashRate'), s.hashRate.status, formatNum(s.hashRate.change30d), '', t('detail30dChange'), 'https://mempool.space/mining')}
+          ${this.renderSignalCard(t('signalMining'), s.miningCost.status, '', '', t('detailHashpriceModel'), null)}
           ${this.renderFearGreedCard(s.fearGreed)}
         </div>
       </div>
@@ -154,7 +155,7 @@ export class MacroSignalsPanel extends Panel {
     return `
       <div class="signal-card signal-card-fg">
         <div class="signal-header">
-          <span class="signal-name">Fear & Greed</span>
+          <span class="signal-name">${t('fearGreed')}</span>
           <span class="signal-badge ${badgeClass}">${escapeHtml(fg.status)}</span>
         </div>
         <div class="signal-body signal-body-fg">

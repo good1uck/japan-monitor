@@ -1,3 +1,5 @@
+import { t } from '@/i18n';
+
 export interface PanelOptions {
   id: string;
   title: string;
@@ -257,7 +259,7 @@ export class Panel {
     return this.element;
   }
 
-  public showLoading(message = 'Loading'): void {
+  public showLoading(message = t('loading')): void {
     this.content.innerHTML = `
       <div class="panel-loading">
         <div class="panel-loading-radar">
@@ -269,7 +271,7 @@ export class Panel {
     `;
   }
 
-  public showError(message = 'Failed to load data'): void {
+  public showError(message = t('error')): void {
     this.content.innerHTML = `<div class="error-message">${message}</div>`;
   }
 
@@ -320,7 +322,7 @@ export class Panel {
       return;
     }
 
-    this.newBadgeEl.textContent = count > 99 ? '99+' : `${count} new`;
+    this.newBadgeEl.textContent = count > 99 ? '99+' : t('countNew').replace('{n}', String(count));
     this.newBadgeEl.style.display = 'inline-flex';
     this.element.classList.add('has-new');
 

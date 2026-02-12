@@ -8,6 +8,8 @@ export * from './velocity';
 export * from './storage';
 export * from './correlation';
 export * from './weather';
+export * from './jma-earthquakes';
+export * from './japan-weather';
 export * from './fred';
 export * from './outages';
 export * from './ais';

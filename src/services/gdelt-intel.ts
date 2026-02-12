@@ -1,4 +1,5 @@
 import { fetchWithProxy } from '@/utils';
+import { t } from '@/i18n';
 import type { Hotspot } from '@/types';
 
 export interface GdeltArticle {
@@ -25,45 +26,47 @@ export interface TopicIntelligence {
   fetchedAt: Date;
 }
 
+// INTEL_TOPICS uses t() which is evaluated at module load time.
+// Language changes trigger page reload, so translations are always fresh.
 export const INTEL_TOPICS: IntelTopic[] = [
   {
     id: 'military',
-    name: 'Military Activity',
+    name: t('intelMilitary'),
     query: '(military exercise OR troop deployment OR airstrike OR "naval exercise") sourcelang:eng',
     icon: '⚔️',
     description: 'Military exercises, deployments, and operations',
   },
   {
     id: 'cyber',
-    name: 'Cyber Threats',
+    name: t('intelCyber'),
     query: '(cyberattack OR ransomware OR hacking OR "data breach" OR APT) sourcelang:eng',
     icon: '🔓',
     description: 'Cyber attacks, ransomware, and digital threats',
   },
   {
     id: 'nuclear',
-    name: 'Nuclear',
+    name: t('intelNuclear'),
     query: '(nuclear OR uranium enrichment OR IAEA OR "nuclear weapon" OR plutonium) sourcelang:eng',
     icon: '☢️',
     description: 'Nuclear programs, IAEA inspections, proliferation',
   },
   {
     id: 'sanctions',
-    name: 'Sanctions',
+    name: t('intelSanctions'),
     query: '(sanctions OR embargo OR "trade war" OR tariff OR "economic pressure") sourcelang:eng',
     icon: '🚫',
     description: 'Economic sanctions and trade restrictions',
   },
   {
     id: 'intelligence',
-    name: 'Intelligence',
+    name: t('intelIntelligence'),
     query: '(espionage OR spy OR intelligence agency OR covert OR surveillance) sourcelang:eng',
     icon: '🕵️',
     description: 'Espionage, intelligence operations, surveillance',
   },
   {
     id: 'maritime',
-    name: 'Maritime Security',
+    name: t('intelMaritime'),
     query: '(naval blockade OR piracy OR "strait of hormuz" OR "south china sea" OR warship) sourcelang:eng',
     icon: '🚢',
     description: 'Naval operations, maritime chokepoints, sea lanes',

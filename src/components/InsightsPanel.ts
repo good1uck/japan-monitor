@@ -1,4 +1,5 @@
 import { Panel } from './Panel';
+import { t } from '@/i18n';
 import { mlWorker } from '@/services/ml-worker';
 import { generateSummary } from '@/services/summarization';
 import { parallelAnalysis, type AnalyzedHeadline } from '@/services/parallel-analysis';
@@ -24,7 +25,7 @@ export class InsightsPanel extends Panel {
   constructor() {
     super({
       id: 'insights',
-      title: 'AI INSIGHTS',
+      title: t('panelAiInsights'),
       showCount: false,
       infoTooltip: `
         <strong>AI-Powered Analysis</strong><br>
@@ -78,6 +79,9 @@ export class InsightsPanel extends Panel {
     'war', 'armada', 'invasion', 'airstrike', 'strike', 'missile', 'troops',
     'deployed', 'offensive', 'artillery', 'bomb', 'combat', 'fleet', 'warship',
     'carrier', 'navy', 'airforce', 'deployment', 'mobilization', 'attack',
+    // Japanese
+    '戦争', 'ミサイル', '攻撃', '軍事', '自衛隊', '空爆', '砲撃', '艦隊', '部隊',
+    '展開', '派遣', '防衛', '爆撃', '戦闘', '侵攻', '日米同盟', '安全保障',
   ];
 
   // Violence/casualty keywords (huge boost - human cost stories)
@@ -85,6 +89,9 @@ export class InsightsPanel extends Panel {
     'killed', 'dead', 'death', 'shot', 'blood', 'massacre', 'slaughter',
     'fatalities', 'casualties', 'wounded', 'injured', 'murdered', 'execution',
     'crackdown', 'violent', 'clashes', 'gunfire', 'shooting',
+    // Japanese
+    '死亡', '死者', '殺害', '負傷', '犠牲', '虐殺', '衝突', '銃撃', '発砲',
+    '遺体', '行方不明', '被害', '惨事',
   ];
 
   // Civil unrest keywords (high boost)
@@ -92,6 +99,9 @@ export class InsightsPanel extends Panel {
     'protest', 'protests', 'uprising', 'revolt', 'revolution', 'riot', 'riots',
     'demonstration', 'unrest', 'dissent', 'rebellion', 'insurgent', 'overthrow',
     'coup', 'martial law', 'curfew', 'shutdown', 'blackout',
+    // Japanese
+    '抗議', 'デモ', '暴動', '蜂起', '革命', '反乱', 'クーデター', '戒厳令',
+    '停電', '騒乱', '暴力',
   ];
 
   // Geopolitical flashpoints (major boost)
@@ -99,6 +109,9 @@ export class InsightsPanel extends Panel {
     'iran', 'tehran', 'russia', 'moscow', 'china', 'beijing', 'taiwan', 'ukraine', 'kyiv',
     'north korea', 'pyongyang', 'israel', 'gaza', 'west bank', 'syria', 'damascus',
     'yemen', 'hezbollah', 'hamas', 'kremlin', 'pentagon', 'nato', 'wagner',
+    // Japanese
+    '中国', '北朝鮮', '韓国', 'ロシア', 'ウクライナ', '台湾', 'イラン', 'イスラエル',
+    '尖閣', '竹島', '沖縄', '在日米軍', '日中', '日韓', '日米', '拉致',
   ];
 
   // Crisis keywords (moderate boost)
@@ -106,6 +119,10 @@ export class InsightsPanel extends Panel {
     'crisis', 'emergency', 'catastrophe', 'disaster', 'collapse', 'humanitarian',
     'sanctions', 'ultimatum', 'threat', 'retaliation', 'escalation', 'tensions',
     'breaking', 'urgent', 'developing', 'exclusive',
+    // Japanese
+    '危機', '緊急', '災害', '崩壊', '制裁', '脅威', '報復', '緊張', '速報',
+    '地震', '津波', '台風', '噴火', '避難', '警報', '大雨', '洪水',
+    '逮捕', '事件', '事故', '火災', '爆発',
   ];
 
   // Business/tech context that should REDUCE score (demote business news with military words)
@@ -190,13 +207,13 @@ export class InsightsPanel extends Panel {
     const allScored = clusters
       .map(c => ({ cluster: c, score: this.getImportanceScore(c) }));
 
-    // Filter: require at least 2 sources OR alert OR elevated velocity OR high score
-    // High score (>100) means critical keywords were matched - don't require multi-source
+    // Filter: require at least 2 sources OR alert OR elevated velocity OR any score
+    // With Japanese news sources, many items are single-source but still important
     const candidates = allScored.filter(({ cluster: c, score }) =>
       c.sourceCount >= 2 ||
       c.isAlert ||
       (c.velocity && c.velocity.level !== 'normal') ||
-      score > 100  // Critical stories bypass source requirement
+      score > 0  // Any scored story can surface (Japanese feeds often single-source)
     );
 
     // Sort by score
@@ -241,7 +258,7 @@ export class InsightsPanel extends Panel {
     if (this.isHidden) return;
 
     if (clusters.length === 0) {
-      this.setContent('<div class="insights-empty">Waiting for news data...</div>');
+      this.setContent(`<div class="insights-empty">${t('waitingForNews')}</div>`);
       return;
     }
 
@@ -249,7 +266,7 @@ export class InsightsPanel extends Panel {
 
     try {
       // Step 1: Filter and rank stories by composite importance score
-      this.setProgress(1, totalSteps, 'Ranking important stories...');
+      this.setProgress(1, totalSteps, t('rankingStories'));
 
       const importantClusters = this.selectTopStories(clusters, 8);
 
@@ -310,14 +327,14 @@ export class InsightsPanel extends Panel {
       }
 
       if (importantClusters.length === 0) {
-        this.setContent('<div class="insights-empty">No breaking or multi-source stories yet</div>');
+        this.setContent(`<div class="insights-empty">${t('noBreakingStories')}</div>`);
         return;
       }
 
       const titles = importantClusters.map(c => c.primaryTitle);
 
       // Step 2: Analyze sentiment (browser-based, fast)
-      this.setProgress(2, totalSteps, 'Analyzing sentiment...');
+      this.setProgress(2, totalSteps, t('analyzingSentiment'));
       let sentiments: Array<{ label: string; score: number }> | null = null;
 
       if (mlWorker.isAvailable) {
@@ -329,7 +346,7 @@ export class InsightsPanel extends Panel {
       const now = Date.now();
 
       if (!worldBrief || now - this.lastBriefUpdate > InsightsPanel.BRIEF_COOLDOWN_MS) {
-        this.setProgress(3, totalSteps, 'Generating world brief...');
+        this.setProgress(3, totalSteps, t('generatingBrief'));
 
         // Pass focal point context + theater posture to AI for correlation-aware summarization
         // Tech variant: no geopolitical context, just tech news summarization
@@ -349,17 +366,17 @@ export class InsightsPanel extends Panel {
           console.log(`[InsightsPanel] Brief generated${result.cached ? ' (cached)' : ''}${geoContext ? ' (with geo context)' : ''}`);
         }
       } else {
-        this.setProgress(3, totalSteps, 'Using cached brief...');
+        this.setProgress(3, totalSteps, t('usingCachedBrief'));
       }
 
       // Step 4: Wait for parallel analysis to complete
-      this.setProgress(4, totalSteps, 'Multi-perspective analysis...');
+      this.setProgress(4, totalSteps, t('multiPerspective'));
       await parallelPromise;
 
       this.renderInsights(importantClusters, sentiments, worldBrief);
     } catch (error) {
       console.error('[InsightsPanel] Error:', error);
-      this.setContent('<div class="insights-error">Analysis failed - retrying...</div>');
+      this.setContent(`<div class="insights-error">${t('analysisFailed')}</div>`);
     }
   }
 
@@ -383,7 +400,7 @@ export class InsightsPanel extends Panel {
       ${sentimentOverview}
       ${statsHtml}
       <div class="insights-section">
-        <div class="insights-section-title">BREAKING & CONFIRMED</div>
+        <div class="insights-section-title">${t('breakingConfirmed')}</div>
         ${breakingHtml}
       </div>
       ${missedHtml}
@@ -393,7 +410,7 @@ export class InsightsPanel extends Panel {
   private renderWorldBrief(brief: string): string {
     return `
       <div class="insights-brief">
-        <div class="insights-section-title">${SITE_VARIANT === 'tech' ? '🚀 TECH BRIEF' : '🌍 WORLD BRIEF'}</div>
+        <div class="insights-section-title">${t('worldBrief')}</div>
         <div class="insights-brief-text">${escapeHtml(brief)}</div>
       </div>
     `;
@@ -411,9 +428,9 @@ export class InsightsPanel extends Panel {
       const badges: string[] = [];
 
       if (cluster.sourceCount >= 3) {
-        badges.push(`<span class="insight-badge confirmed">✓ ${cluster.sourceCount} sources</span>`);
+        badges.push(`<span class="insight-badge confirmed">${t('confirmed').replace('{n}', String(cluster.sourceCount))}</span>`);
       } else if (cluster.sourceCount >= 2) {
-        badges.push(`<span class="insight-badge multi">${cluster.sourceCount} sources</span>`);
+        badges.push(`<span class="insight-badge multi">${t('multiSource').replace('{n}', String(cluster.sourceCount))}</span>`);
       }
 
       if (cluster.velocity && cluster.velocity.level !== 'normal') {
@@ -422,7 +439,7 @@ export class InsightsPanel extends Panel {
       }
 
       if (cluster.isAlert) {
-        badges.push('<span class="insight-badge alert">⚠ ALERT</span>');
+        badges.push(`<span class="insight-badge alert">${t('alertBadge')}</span>`);
       }
 
       return `
@@ -451,13 +468,13 @@ export class InsightsPanel extends Panel {
     const neuPct = Math.round((neutral / total) * 100);
     const posPct = 100 - negPct - neuPct;
 
-    let toneLabel = 'Mixed';
+    let toneLabel = t('sentimentMixed');
     let toneClass = 'neutral';
     if (negative > positive + neutral) {
-      toneLabel = 'Negative';
+      toneLabel = t('sentimentNegative');
       toneClass = 'negative';
     } else if (positive > negative + neutral) {
-      toneLabel = 'Positive';
+      toneLabel = t('sentimentPositive');
       toneClass = 'positive';
     }
 
@@ -473,7 +490,7 @@ export class InsightsPanel extends Panel {
           <span class="sentiment-label neutral">${neutral}</span>
           <span class="sentiment-label positive">${positive}</span>
         </div>
-        <div class="sentiment-tone ${toneClass}">Overall: ${toneLabel}</div>
+        <div class="sentiment-tone ${toneClass}">${t('overallTone').replace('{tone}', toneLabel)}</div>
       </div>
     `;
   }
@@ -487,16 +504,16 @@ export class InsightsPanel extends Panel {
       <div class="insights-stats">
         <div class="insight-stat">
           <span class="insight-stat-value">${multiSource}</span>
-          <span class="insight-stat-label">Multi-source</span>
+          <span class="insight-stat-label">${t('statMultiSource')}</span>
         </div>
         <div class="insight-stat">
           <span class="insight-stat-value">${fastMoving}</span>
-          <span class="insight-stat-label">Fast-moving</span>
+          <span class="insight-stat-label">${t('statFastMoving')}</span>
         </div>
         ${alerts > 0 ? `
         <div class="insight-stat alert">
           <span class="insight-stat-value">${alerts}</span>
-          <span class="insight-stat-label">Alerts</span>
+          <span class="insight-stat-label">${t('statAlerts')}</span>
         </div>
         ` : ''}
       </div>
@@ -531,7 +548,7 @@ export class InsightsPanel extends Panel {
 
     return `
       <div class="insights-section insights-missed">
-        <div class="insights-section-title">🎯 ML DETECTED</div>
+        <div class="insights-section-title">${t('mlDetected')}</div>
         ${storiesHtml}
       </div>
     `;
@@ -551,20 +568,20 @@ export class InsightsPanel extends Panel {
         ais_disruption: '⚓',
       };
 
-      const icons = zone.signalTypes.map(t => signalIcons[t] || '📍').join('');
+      const icons = zone.signalTypes.map(st => signalIcons[st] || '📍').join('');
 
       return `
         <div class="convergence-zone">
           <div class="convergence-region">${icons} ${escapeHtml(zone.region)}</div>
           <div class="convergence-description">${escapeHtml(zone.description)}</div>
-          <div class="convergence-stats">${zone.signalTypes.length} signal types • ${zone.totalSignals} events</div>
+          <div class="convergence-stats">${t('signalTypes').replace('{n}', String(zone.signalTypes.length)).replace('{m}', String(zone.totalSignals))}</div>
         </div>
       `;
     }).join('');
 
     return `
       <div class="insights-section insights-convergence">
-        <div class="insights-section-title">📍 GEOGRAPHIC CONVERGENCE</div>
+        <div class="insights-section-title">${t('geoConvergence')}</div>
         ${zonesHtml}
       </div>
     `;
@@ -590,7 +607,7 @@ export class InsightsPanel extends Panel {
 
     const focalPointsHtml = correlatedFPs.map(fp => {
       const urgencyClass = fp.urgency;
-      const icons = fp.signalTypes.map(t => signalIcons[t] || '').join(' ');
+      const icons = fp.signalTypes.map(st => signalIcons[st] || '').join(' ');
       const topHeadline = fp.topHeadlines[0];
       const headlineText = topHeadline?.title?.slice(0, 60) || '';
       const headlineUrl = sanitizeUrl(topHeadline?.url || '');
@@ -603,7 +620,7 @@ export class InsightsPanel extends Panel {
           </div>
           <div class="focal-point-signals">${icons}</div>
           <div class="focal-point-stats">
-            ${fp.newsMentions} news • ${fp.signalCount} signals
+            ${t('newsMentions').replace('{n}', String(fp.newsMentions)).replace('{m}', String(fp.signalCount))}
           </div>
           ${headlineText && headlineUrl ? `<a href="${headlineUrl}" target="_blank" rel="noopener" class="focal-point-headline">"${escapeHtml(headlineText)}..."</a>` : ''}
         </div>
@@ -612,7 +629,7 @@ export class InsightsPanel extends Panel {
 
     return `
       <div class="insights-section insights-focal">
-        <div class="insights-section-title">🎯 FOCAL POINTS</div>
+        <div class="insights-section-title">${t('focalPoints')}</div>
         ${focalPointsHtml}
       </div>
     `;

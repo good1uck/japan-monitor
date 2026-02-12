@@ -1,4 +1,4 @@
-// Dynamic Meta Tags Service for World Monitor
+// Dynamic Meta Tags Service for Japan Monitor
 // Updates OG tags and Twitter Cards for shared stories
 
 interface StoryMeta {
@@ -10,14 +10,14 @@ interface StoryMeta {
   type: 'ciianalysis' | 'crisisalert' | 'dailybrief' | 'marketfocus';
 }
 
-const BASE_URL = 'https://worldmonitor.app';
-const DEFAULT_IMAGE = 'https://worldmonitor.app/favico/og-image.png';
+const BASE_URL = 'https://japanmonitor.app';
+const DEFAULT_IMAGE = 'https://japanmonitor.app/favico/og-image.png';
 
 export function updateMetaTagsForStory(meta: StoryMeta): void {
   const { countryCode, countryName, ciiScore, ciiLevel, trend, type } = meta;
   
   // Generate dynamic content
-  const title = `${countryName} Intelligence Brief | World Monitor`;
+  const title = `${countryName} Intelligence Brief | Japan Monitor`;
   const description = generateDescription(ciiScore, ciiLevel, trend, type, countryName);
   const storyUrl = `${BASE_URL}/api/story?c=${countryCode}&t=${type}`;
   let imageUrl = `${BASE_URL}/api/og-story?c=${countryCode}&t=${type}`;
@@ -48,8 +48,8 @@ export function updateMetaTagsForStory(meta: StoryMeta): void {
 }
 
 export function resetMetaTags(): void {
-  const defaultTitle = 'World Monitor - Global Situation with AI Insights';
-  const defaultDesc = 'AI-powered real-time global intelligence dashboard with live news, markets, military tracking, and geopolitical data.';
+  const defaultTitle = 'Japan Monitor - AI-Powered Japan Intelligence Dashboard';
+  const defaultDesc = 'AI-powered real-time Japan intelligence dashboard with live news, markets, military tracking, disaster monitoring, and geopolitical data.';
   
   setMetaTag('title', defaultTitle);
   setMetaTag('description', defaultDesc);
@@ -96,7 +96,7 @@ function generateDescription(
     parts.push(typeDescriptions[type]);
   }
   
-  return `World Monitor ${parts.join('. ')}. Free, open-source geopolitical intelligence.`;
+  return `Japan Monitor: ${parts.join('. ')}. Free, open-source Japan-focused intelligence.`;
 }
 
 function setMetaTag(property: string, content: string): void {
@@ -134,11 +134,9 @@ export function parseStoryParams(url: URL): StoryMeta | null {
   
   // Get country name from mapping (would normally come from data)
   const countryNames: Record<string, string> = {
-    UA: 'Ukraine', RU: 'Russia', CN: 'China', US: 'United States',
-    IR: 'Iran', IL: 'Israel', TW: 'Taiwan', KP: 'North Korea',
-    SA: 'Saudi Arabia', TR: 'Turkey', PL: 'Poland', DE: 'Germany',
-    FR: 'France', GB: 'United Kingdom', IN: 'India', PK: 'Pakistan',
-    SY: 'Syria', YE: 'Yemen', MM: 'Myanmar', VE: 'Venezuela',
+    JP: 'Japan', US: 'United States', CN: 'China', KR: 'South Korea',
+    KP: 'North Korea', RU: 'Russia', TW: 'Taiwan',
+    PH: 'Philippines', AU: 'Australia', IN: 'India',
   };
   
   return {

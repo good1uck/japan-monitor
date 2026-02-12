@@ -61,40 +61,32 @@ export interface SignalSummary {
 }
 
 const REGION_DEFINITIONS: Record<string, { countries: string[]; name: string }> = {
-  middle_east: {
-    name: 'Middle East',
-    countries: ['IR', 'IL', 'SA', 'AE', 'IQ', 'SY', 'YE', 'JO', 'LB', 'KW', 'QA', 'OM', 'BH'],
+  japan_core: {
+    name: 'Japan',
+    countries: ['JP'],
   },
-  east_asia: {
-    name: 'East Asia',
-    countries: ['CN', 'TW', 'JP', 'KR', 'KP', 'HK', 'MN'],
+  east_china_sea: {
+    name: 'East China Sea / Senkaku',
+    countries: ['JP', 'CN', 'TW'],
   },
-  south_asia: {
-    name: 'South Asia',
-    countries: ['IN', 'PK', 'BD', 'AF', 'NP', 'LK', 'MM'],
+  sea_of_japan: {
+    name: 'Sea of Japan / Korean Peninsula',
+    countries: ['JP', 'KR', 'KP', 'RU'],
   },
-  europe_east: {
-    name: 'Eastern Europe',
-    countries: ['UA', 'RU', 'BY', 'PL', 'RO', 'MD', 'HU', 'CZ', 'SK', 'BG'],
+  japan_peripheral: {
+    name: 'Japan Peripheral Security',
+    countries: ['CN', 'KR', 'KP', 'RU', 'TW'],
   },
-  africa_north: {
-    name: 'North Africa',
-    countries: ['EG', 'LY', 'DZ', 'TN', 'MA', 'SD', 'SS'],
-  },
-  africa_sahel: {
-    name: 'Sahel Region',
-    countries: ['ML', 'NE', 'BF', 'TD', 'NG', 'CM', 'CF'],
+  indo_pacific: {
+    name: 'Indo-Pacific',
+    countries: ['US', 'AU', 'IN', 'PH', 'VN', 'ID'],
   },
 };
 
 const COUNTRY_TO_CODE: Record<string, string> = {
-  'Iran': 'IR', 'Israel': 'IL', 'Saudi Arabia': 'SA', 'United Arab Emirates': 'AE',
-  'Iraq': 'IQ', 'Syria': 'SY', 'Yemen': 'YE', 'Jordan': 'JO', 'Lebanon': 'LB',
-  'China': 'CN', 'Taiwan': 'TW', 'Japan': 'JP', 'South Korea': 'KR', 'North Korea': 'KP',
-  'India': 'IN', 'Pakistan': 'PK', 'Bangladesh': 'BD', 'Afghanistan': 'AF',
-  'Ukraine': 'UA', 'Russia': 'RU', 'Belarus': 'BY', 'Poland': 'PL',
-  'Egypt': 'EG', 'Libya': 'LY', 'Sudan': 'SD', 'South Sudan': 'SS',
-  'United States': 'US', 'United Kingdom': 'GB', 'Germany': 'DE', 'France': 'FR',
+  'Japan': 'JP', 'China': 'CN', 'Taiwan': 'TW', 'South Korea': 'KR', 'North Korea': 'KP',
+  'Russia': 'RU', 'United States': 'US', 'Australia': 'AU', 'India': 'IN',
+  'Philippines': 'PH', 'Vietnam': 'VN', 'Indonesia': 'ID',
 };
 
 function normalizeCountryCode(country: string): string {

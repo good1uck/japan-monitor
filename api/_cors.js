@@ -5,8 +5,39 @@ const ALLOWED_ORIGIN_PATTERNS = [
   /^http:\/\/localhost(:\d+)?$/,
 ];
 
+function getExtraAllowedOrigins() {
+  const raw = process.env.CORS_ALLOWED_ORIGINS || '';
+  return raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function getExtraAllowedOriginSuffixes() {
+  const raw = process.env.CORS_ALLOWED_ORIGIN_SUFFIXES || '';
+  return raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
 function isAllowedOrigin(origin) {
-  return Boolean(origin) && ALLOWED_ORIGIN_PATTERNS.some((pattern) => pattern.test(origin));
+  if (!origin) return false;
+
+  const extras = getExtraAllowedOrigins();
+  if (extras.includes(origin)) return true;
+
+  const suffixes = getExtraAllowedOriginSuffixes();
+  if (suffixes.length) {
+    try {
+      const { hostname } = new URL(origin);
+      if (hostname && suffixes.some((suffix) => hostname.endsWith(suffix))) return true;
+    } catch {
+      // ignore invalid origin
+    }
+  }
+
+  return ALLOWED_ORIGIN_PATTERNS.some((pattern) => pattern.test(origin));
 }
 
 export function getCorsHeaders(req, methods = 'GET, OPTIONS') {

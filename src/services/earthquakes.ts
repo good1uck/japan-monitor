@@ -36,6 +36,7 @@ export async function fetchEarthquakes(): Promise<Earthquake[]> {
       depth: feature.geometry.coordinates[2],
       time: new Date(feature.properties.time),
       url: feature.properties.url,
+      source: 'usgs' as const,
     }));
   }, []);
 }

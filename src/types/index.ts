@@ -379,6 +379,42 @@ export interface Earthquake {
   depth: number;
   time: Date;
   url: string;
+  /** JMA shindo intensity (10=1, 20=2, 30=3, 40=4, 45=5-, 50=5+, 55=6-, 60=6+, 70=7). -1 = unknown */
+  maxShindo?: number;
+  /** Human-readable shindo label (e.g. "震度4", "震度5弱") */
+  shindoLabel?: string;
+  /** Domestic tsunami status from JMA */
+  tsunamiStatus?: 'none' | 'checking' | 'warning' | 'watch' | 'unknown';
+  /** Source: 'usgs' or 'jma' */
+  source?: 'usgs' | 'jma';
+}
+
+/** Japan weather alert from JMA or Open-Meteo */
+export interface JapanWeatherAlert {
+  id: string;
+  type: 'warning' | 'advisory' | 'special-warning';
+  event: string;
+  severity: 'Extreme' | 'Severe' | 'Moderate' | 'Minor';
+  headline: string;
+  area: string;
+  issuer: string;
+  issued: Date;
+  coordinates?: [number, number];
+}
+
+/** Hourly weather forecast for a Japanese city */
+export interface JapanCityForecast {
+  city: string;
+  lat: number;
+  lon: number;
+  hourly: Array<{
+    time: Date;
+    temperature: number; // °C
+    precipitation: number; // mm
+    weatherCode: number; // WMO code
+    windSpeed?: number; // km/h
+    humidity?: number; // %
+  }>;
 }
 
 export interface Monitor {
@@ -392,6 +428,7 @@ export interface Monitor {
 
 export interface PanelConfig {
   name: string;
+  nameKey?: string;
   enabled: boolean;
   priority?: number;
 }
@@ -621,8 +658,12 @@ export type MilitaryOperator =
   | 'plaaf'             // PLA Air Force (China)
   | 'plan'              // PLA Navy (China)
   | 'vks'               // Russian Aerospace Forces
+  | 'kpaaf'             // North Korean Air Force
+  | 'jasdf'             // Japan Air Self-Defense Force
+  | 'jmsdf'             // Japan Maritime Self-Defense Force
   | 'iaf'               // Israeli Air Force
   | 'nato'              // NATO joint operations
+  | 'rokaf'             // Republic of Korea Air Force
   | 'other';
 
 export interface MilitaryFlight {

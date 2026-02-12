@@ -12,7 +12,7 @@ import {
   STORAGE_KEYS,
   SITE_VARIANT,
 } from '@/config';
-import { fetchCategoryFeeds, fetchMultipleStocks, fetchCrypto, fetchPredictions, fetchEarthquakes, fetchWeatherAlerts, fetchFredData, fetchInternetOutages, isOutagesConfigured, fetchAisSignals, initAisStream, getAisStatus, disconnectAisStream, isAisConfigured, fetchCableActivity, fetchProtestEvents, getProtestStatus, fetchFlightDelays, fetchMilitaryFlights, fetchMilitaryVessels, initMilitaryVesselStream, isMilitaryVesselTrackingConfigured, initDB, updateBaseline, calculateDeviation, addToSignalHistory, saveSnapshot, cleanOldSnapshots, analysisWorker, fetchPizzIntStatus, fetchGdeltTensions, fetchNaturalEvents, fetchRecentAwards, fetchOilAnalytics } from '@/services';
+import { fetchCategoryFeeds, fetchMultipleStocks, fetchCrypto, fetchPredictions, fetchEarthquakes, fetchFredData, fetchInternetOutages, isOutagesConfigured, fetchAisSignals, initAisStream, getAisStatus, disconnectAisStream, isAisConfigured, fetchCableActivity, fetchProtestEvents, getProtestStatus, fetchFlightDelays, fetchMilitaryFlights, fetchMilitaryVessels, initMilitaryVesselStream, isMilitaryVesselTrackingConfigured, initDB, updateBaseline, calculateDeviation, addToSignalHistory, saveSnapshot, cleanOldSnapshots, analysisWorker, fetchPizzIntStatus, fetchGdeltTensions, fetchNaturalEvents, fetchRecentAwards, fetchOilAnalytics, fetchJMAEarthquakes, fetchJMAWeatherAlerts, fetchJapanForecasts } from '@/services';
 import { fetchCountryMarkets } from '@/services/polymarket';
 import { mlWorker } from '@/services/ml-worker';
 import { clusterNewsHybrid } from '@/services/clustering';
@@ -78,6 +78,7 @@ import { AI_RESEARCH_LABS } from '@/config/ai-research-labs';
 import { STARTUP_ECOSYSTEMS } from '@/config/startup-ecosystems';
 import { TECH_HQS, ACCELERATORS } from '@/config/tech-geo';
 import type { PredictionMarket, MarketData, ClusteredEvent } from '@/types';
+import { t, currentLang, setLang, onLangChange, LANGUAGES } from '@/i18n';
 
 export class App {
   private container: HTMLElement;
@@ -135,13 +136,13 @@ export class App {
     const defaultLayers = this.isMobile ? MOBILE_DEFAULT_MAP_LAYERS : DEFAULT_MAP_LAYERS;
 
     // Check if variant changed - reset all settings to variant defaults
-    const storedVariant = localStorage.getItem('worldmonitor-variant');
+    const storedVariant = localStorage.getItem('japanmonitor-variant');
     const currentVariant = SITE_VARIANT;
     console.log(`[App] Variant check: stored="${storedVariant}", current="${currentVariant}"`);
     if (storedVariant !== currentVariant) {
       // Variant changed - use defaults for new variant, clear old settings
       console.log('[App] Variant changed - resetting to defaults');
-      localStorage.setItem('worldmonitor-variant', currentVariant);
+      localStorage.setItem('japanmonitor-variant', currentVariant);
       localStorage.removeItem(STORAGE_KEYS.mapLayers);
       localStorage.removeItem(STORAGE_KEYS.panels);
       localStorage.removeItem(this.PANEL_ORDER_KEY);
@@ -157,7 +158,7 @@ export class App {
 
       // One-time migration: reorder panels for existing users (v1.9 panel layout)
       // Puts live-news, insights, strategic-posture, cii, strategic-risk at the top
-      const PANEL_ORDER_MIGRATION_KEY = 'worldmonitor-panel-order-v1.9';
+      const PANEL_ORDER_MIGRATION_KEY = 'japanmonitor-panel-order-v1.9';
       if (!localStorage.getItem(PANEL_ORDER_MIGRATION_KEY)) {
         const savedOrder = localStorage.getItem(this.PANEL_ORDER_KEY);
         if (savedOrder) {
@@ -184,7 +185,7 @@ export class App {
 
       // Tech variant migration: move insights to top (after live-news)
       if (currentVariant === 'tech') {
-        const TECH_INSIGHTS_MIGRATION_KEY = 'worldmonitor-tech-insights-top-v1';
+        const TECH_INSIGHTS_MIGRATION_KEY = 'japanmonitor-tech-insights-top-v1';
         if (!localStorage.getItem(TECH_INSIGHTS_MIGRATION_KEY)) {
           const savedOrder = localStorage.getItem(this.PANEL_ORDER_KEY);
           if (savedOrder) {
@@ -632,7 +633,7 @@ export class App {
 
   private openCountryStory(code: string, name: string): void {
     if (!dataFreshness.hasSufficientData() || this.latestClusters.length === 0) {
-      this.showToast('Data still loading — try again in a moment');
+      this.showToast('Data still loading \u2014 try again in a moment');
       return;
     }
     const posturePanel = this.panels['strategic-posture'] as StrategicPosturePanel | undefined;
@@ -663,11 +664,11 @@ export class App {
     const searchOptions = SITE_VARIANT === 'tech'
       ? {
           placeholder: 'Search companies, AI labs, startups, events...',
-          hint: 'HQs • Companies • AI Labs • Startups • Accelerators • Events',
+          hint: 'HQs •Companies •AI Labs •Startups •Accelerators •Events',
         }
       : {
           placeholder: 'Search news, pipelines, bases, markets...',
-          hint: 'News • Hotspots • Conflicts • Bases • Pipelines • Cables • Datacenters',
+          hint: 'News •Hotspots •Conflicts •Bases •Pipelines •Cables •Datacenters',
         };
     this.searchModal = new SearchModal(this.container, searchOptions);
 
@@ -712,7 +713,7 @@ export class App {
       this.searchModal.registerSource('techhq', TECH_HQS.map(h => ({
         id: h.id,
         title: h.company,
-        subtitle: `${h.type === 'faang' ? 'Big Tech' : h.type === 'unicorn' ? 'Unicorn' : 'Public'} • ${h.city}, ${h.country}`,
+        subtitle: `${h.type === 'faang' ? 'Big Tech' : h.type === 'unicorn' ? 'Unicorn' : 'Public'} •${h.city}, ${h.country}`,
         data: h,
       })));
 
@@ -720,7 +721,7 @@ export class App {
       this.searchModal.registerSource('accelerator', ACCELERATORS.map(a => ({
         id: a.id,
         title: a.name,
-        subtitle: `${a.type} • ${a.city}, ${a.country}${a.notable ? ` • ${a.notable.slice(0, 2).join(', ')}` : ''}`,
+        subtitle: `${a.type} •${a.city}, ${a.country}${a.notable ? ` •${a.notable.slice(0, 2).join(', ')}` : ''}`,
         data: a,
       })));
     } else {
@@ -813,7 +814,7 @@ export class App {
       case 'hotspot': {
         // Trigger map popup for hotspot
         const hotspot = result.data as typeof INTEL_HOTSPOTS[0];
-        this.map?.setView('global');
+        this.map?.setView('japan');
         setTimeout(() => {
           this.map?.triggerHotspotClick(hotspot.id);
         }, 300);
@@ -821,7 +822,7 @@ export class App {
       }
       case 'conflict': {
         const conflict = result.data as typeof CONFLICT_ZONES[0];
-        this.map?.setView('global');
+        this.map?.setView('japan');
         setTimeout(() => {
           this.map?.triggerConflictClick(conflict.id);
         }, 300);
@@ -837,7 +838,7 @@ export class App {
       }
       case 'base': {
         const base = result.data as typeof MILITARY_BASES[0];
-        this.map?.setView('global');
+        this.map?.setView('japan');
         setTimeout(() => {
           this.map?.triggerBaseClick(base.id);
         }, 300);
@@ -845,7 +846,7 @@ export class App {
       }
       case 'pipeline': {
         const pipeline = result.data as typeof PIPELINES[0];
-        this.map?.setView('global');
+        this.map?.setView('japan');
         this.map?.enableLayer('pipelines');
         this.mapLayers.pipelines = true;
         setTimeout(() => {
@@ -855,7 +856,7 @@ export class App {
       }
       case 'cable': {
         const cable = result.data as typeof UNDERSEA_CABLES[0];
-        this.map?.setView('global');
+        this.map?.setView('japan');
         this.map?.enableLayer('cables');
         this.mapLayers.cables = true;
         setTimeout(() => {
@@ -865,7 +866,7 @@ export class App {
       }
       case 'datacenter': {
         const dc = result.data as typeof AI_DATA_CENTERS[0];
-        this.map?.setView('global');
+        this.map?.setView('japan');
         this.map?.enableLayer('datacenters');
         this.mapLayers.datacenters = true;
         setTimeout(() => {
@@ -875,7 +876,7 @@ export class App {
       }
       case 'nuclear': {
         const nuc = result.data as typeof NUCLEAR_FACILITIES[0];
-        this.map?.setView('global');
+        this.map?.setView('japan');
         this.map?.enableLayer('nuclear');
         this.mapLayers.nuclear = true;
         setTimeout(() => {
@@ -885,7 +886,7 @@ export class App {
       }
       case 'irradiator': {
         const irr = result.data as typeof GAMMA_IRRADIATORS[0];
-        this.map?.setView('global');
+        this.map?.setView('japan');
         this.map?.enableLayer('irradiators');
         this.mapLayers.irradiators = true;
         setTimeout(() => {
@@ -896,11 +897,11 @@ export class App {
       case 'earthquake':
       case 'outage':
         // These are dynamic, just switch to map view
-        this.map?.setView('global');
+        this.map?.setView('japan');
         break;
       case 'techcompany': {
         const company = result.data as typeof TECH_COMPANIES[0];
-        this.map?.setView('global');
+        this.map?.setView('japan');
         this.map?.enableLayer('techHQs');
         this.mapLayers.techHQs = true;
         setTimeout(() => {
@@ -910,7 +911,7 @@ export class App {
       }
       case 'ailab': {
         const lab = result.data as typeof AI_RESEARCH_LABS[0];
-        this.map?.setView('global');
+        this.map?.setView('japan');
         setTimeout(() => {
           this.map?.setCenter(lab.lat, lab.lon, 4);
         }, 300);
@@ -918,7 +919,7 @@ export class App {
       }
       case 'startup': {
         const ecosystem = result.data as typeof STARTUP_ECOSYSTEMS[0];
-        this.map?.setView('global');
+        this.map?.setView('japan');
         this.map?.enableLayer('startupHubs');
         this.mapLayers.startupHubs = true;
         setTimeout(() => {
@@ -927,13 +928,13 @@ export class App {
         break;
       }
       case 'techevent':
-        this.map?.setView('global');
+        this.map?.setView('japan');
         this.map?.enableLayer('techEvents');
         this.mapLayers.techEvents = true;
         break;
       case 'techhq': {
         const hq = result.data as typeof TECH_HQS[0];
-        this.map?.setView('global');
+        this.map?.setView('japan');
         this.map?.enableLayer('techHQs');
         this.mapLayers.techHQs = true;
         setTimeout(() => {
@@ -943,7 +944,7 @@ export class App {
       }
       case 'accelerator': {
         const acc = result.data as typeof ACCELERATORS[0];
-        this.map?.setView('global');
+        this.map?.setView('japan');
         this.map?.enableLayer('accelerators');
         this.mapLayers.accelerators = true;
         setTimeout(() => {
@@ -1074,67 +1075,55 @@ export class App {
   }
 
   private renderLayout(): void {
+    // Build language options
+    const langOptions = LANGUAGES.map((l) =>
+      `<option value="${l.code}" ${l.code === currentLang() ? 'selected' : ''}>${l.label}</option>`
+    ).join('');
+
     this.container.innerHTML = `
       <div class="header">
         <div class="header-left">
-          <div class="variant-switcher">
-            <a href="${SITE_VARIANT === 'tech' ? 'https://worldmonitor.app' : '#'}"
-               class="variant-option ${SITE_VARIANT !== 'tech' ? 'active' : ''}"
-               data-variant="world"
-               title="Geopolitical Intelligence">
-              <span class="variant-icon">🌍</span>
-              <span class="variant-label">WORLD</span>
-            </a>
-            <span class="variant-divider"></span>
-            <a href="${SITE_VARIANT === 'tech' ? '#' : 'https://tech.worldmonitor.app'}"
-               class="variant-option ${SITE_VARIANT === 'tech' ? 'active' : ''}"
-               data-variant="tech"
-               title="Tech & AI Intelligence">
-              <span class="variant-icon">💻</span>
-              <span class="variant-label">TECH</span>
-            </a>
+          <span class="logo-icon">🗾</span>
+          <span class="logo">JAPAN MONITOR</span><span class="version">v${__APP_VERSION__}</span>
+          <div class="lang-selector">
+            <select id="langSelect" class="lang-select" title="${t('language')}">
+              ${langOptions}
+            </select>
           </div>
-          <span class="logo">MONITOR</span><span class="version">v${__APP_VERSION__}</span>
-          <a href="https://x.com/eliehabib" target="_blank" rel="noopener" class="credit-link">
-            <svg class="x-logo" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
-            <span class="credit-text">@eliehabib</span>
-          </a>
-          <a href="https://github.com/koala73/worldmonitor" target="_blank" rel="noopener" class="github-link" title="View on GitHub">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
-          </a>
           <div class="status-indicator">
             <span class="status-dot"></span>
-            <span>LIVE</span>
+            <span>${t('live')}</span>
           </div>
           <div class="region-selector">
             <select id="regionSelect" class="region-select">
-              <option value="global">Global</option>
-              <option value="america">Americas</option>
-              <option value="mena">MENA</option>
-              <option value="eu">Europe</option>
-              <option value="asia">Asia</option>
-              <option value="latam">Latin America</option>
-              <option value="africa">Africa</option>
-              <option value="oceania">Oceania</option>
+              <option value="japan">${t('regionAll')}</option>
+              <option value="kanto">${t('regionKanto')}</option>
+              <option value="kansai">${t('regionKansai')}</option>
+              <option value="tohoku">${t('regionTohoku')}</option>
+              <option value="chubu">${t('regionChubu')}</option>
+              <option value="kyushu">${t('regionKyushu')}</option>
+              <option value="hokkaido">${t('regionHokkaido')}</option>
+              <option value="okinawa">${t('regionOkinawa')}</option>
+              <option value="chugoku_shikoku">${t('regionChugokuShikoku')}</option>
             </select>
           </div>
         </div>
         <div class="header-right">
-          <button class="search-btn" id="searchBtn"><kbd>⌘K</kbd> Search</button>
-          <button class="copy-link-btn" id="copyLinkBtn">Copy Link</button>
-          <span class="time-display" id="timeDisplay">--:--:-- UTC</span>
-          <button class="fullscreen-btn" id="fullscreenBtn" title="Toggle Fullscreen">⛶</button>
-          <button class="settings-btn" id="settingsBtn">⚙ PANELS</button>
-          <button class="sources-btn" id="sourcesBtn">📡 SOURCES</button>
+          <button class="search-btn" id="searchBtn"><kbd>⌘K</kbd> ${t('search')}</button>
+          <button class="copy-link-btn" id="copyLinkBtn">${t('copyLink')}</button>
+          <span class="time-display" id="timeDisplay">--:--:-- JST</span>
+          <button class="fullscreen-btn" id="fullscreenBtn" title="${t('fullscreen')}">⛶</button>
+          <button class="settings-btn" id="settingsBtn">⚙ ${t('panels')}</button>
+          <button class="sources-btn" id="sourcesBtn">📡 ${t('sources')}</button>
         </div>
       </div>
       <div class="main-content">
         <div class="map-section" id="mapSection">
           <div class="panel-header">
             <div class="panel-header-left">
-              <span class="panel-title">${SITE_VARIANT === 'tech' ? 'Global Tech' : 'Global Situation'}</span>
+              <span class="panel-title">${t('mapTitle')}</span>
             </div>
-            <button class="map-pin-btn" id="mapPinBtn" title="Pin map to top">
+            <button class="map-pin-btn" id="mapPinBtn" title="${t('pinMapToTop')}">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M12 17v5M9 10.76a2 2 0 01-1.11 1.79l-1.78.9A2 2 0 005 15.24V16a1 1 0 001 1h12a1 1 0 001-1v-.76a2 2 0 00-1.11-1.79l-1.78-.9A2 2 0 0115 10.76V7a1 1 0 011-1 1 1 0 001-1V4a1 1 0 00-1-1H8a1 1 0 00-1 1v1a1 1 0 001 1 1 1 0 011 1v3.76z"/>
               </svg>
@@ -1148,7 +1137,7 @@ export class App {
       <div class="modal-overlay" id="settingsModal">
         <div class="modal">
           <div class="modal-header">
-            <span class="modal-title">Panel Settings</span>
+            <span class="modal-title">${t('panelSettingsTitle')}</span>
             <button class="modal-close" id="modalClose">×</button>
           </div>
           <div class="panel-toggle-grid" id="panelToggles"></div>
@@ -1157,17 +1146,17 @@ export class App {
       <div class="modal-overlay" id="sourcesModal">
         <div class="modal sources-modal">
           <div class="modal-header">
-            <span class="modal-title">News Sources</span>
+            <span class="modal-title">${t('newsSourcesTitle')}</span>
             <span class="sources-counter" id="sourcesCounter"></span>
             <button class="modal-close" id="sourcesModalClose">×</button>
           </div>
           <div class="sources-search">
-            <input type="text" id="sourcesSearch" placeholder="Filter sources..." />
+            <input type="text" id="sourcesSearch" placeholder="${t('filterSources')}" />
           </div>
           <div class="sources-toggle-grid" id="sourceToggles"></div>
           <div class="sources-footer">
-            <button class="sources-select-all" id="sourcesSelectAll">Select All</button>
-            <button class="sources-select-none" id="sourcesSelectNone">Select None</button>
+            <button class="sources-select-all" id="sourcesSelectAll">${t('selectAll')}</button>
+            <button class="sources-select-none" id="sourcesSelectNone">${t('selectNone')}</button>
           </div>
         </div>
       </div>
@@ -1219,10 +1208,10 @@ export class App {
       <div class="banner-content">
         <span class="banner-icon">${isCritical ? '🚨' : '⚠️'}</span>
         <span class="banner-headline">${top.headline}</span>
-        <span class="banner-stats">${top.totalAircraft} aircraft • ${top.summary}</span>
-        ${top.strikeCapable ? '<span class="banner-strike">STRIKE CAPABLE</span>' : ''}
+        <span class="banner-stats">${top.totalAircraft} aircraft •${top.summary}</span>
+                ${top.strikeCapable ? `<span class="banner-strike">${t('strikeCapable')}</span>` : ''}
       </div>
-      <button class="banner-view" data-lat="${top.centerLat}" data-lon="${top.centerLon}">View Region</button>
+      <button class="banner-view" data-lat="${top.centerLat}" data-lon="${top.centerLon}">${t('viewRegion')}</button>
       <button class="banner-dismiss">×</button>
     `;
 
@@ -1311,9 +1300,9 @@ export class App {
     // Uses deck.gl (WebGL) on desktop, falls back to D3/SVG on mobile
     const mapContainer = document.getElementById('mapContainer') as HTMLElement;
     this.map = new MapContainer(mapContainer, {
-      zoom: this.isMobile ? 2.5 : 1.0,
-      pan: { x: 0, y: 0 },  // Centered view to show full world
-      view: this.isMobile ? 'mena' : 'global',
+      zoom: this.isMobile ? 5 : 5,
+      pan: { x: 0, y: 0 },
+      view: 'japan',
       layers: this.mapLayers,
       timeRange: '7d',
     });
@@ -1322,17 +1311,17 @@ export class App {
     this.map.initEscalationGetters();
 
     // Create all panels
-    const politicsPanel = new NewsPanel('politics', 'World / Geopolitical');
+    const politicsPanel = new NewsPanel('politics', t('panelJapanNews'));
     this.attachRelatedAssetHandlers(politicsPanel);
     this.newsPanels['politics'] = politicsPanel;
     this.panels['politics'] = politicsPanel;
 
-    const techPanel = new NewsPanel('tech', 'Technology / AI');
+    const techPanel = new NewsPanel('tech', t('panelJapanTech'));
     this.attachRelatedAssetHandlers(techPanel);
     this.newsPanels['tech'] = techPanel;
     this.panels['tech'] = techPanel;
 
-    const financePanel = new NewsPanel('finance', 'Financial News');
+    const financePanel = new NewsPanel('finance', t('panelFinanceBOJ'));
     this.attachRelatedAssetHandlers(financePanel);
     this.newsPanels['finance'] = financePanel;
     this.panels['finance'] = financePanel;
@@ -1362,7 +1351,7 @@ export class App {
     this.newsPanels['gov'] = govPanel;
     this.panels['gov'] = govPanel;
 
-    const intelPanel = new NewsPanel('intel', 'Intel Feed');
+    const intelPanel = new NewsPanel('intel', t('panelIntelFeed'));
     this.attachRelatedAssetHandlers(intelPanel);
     this.newsPanels['intel'] = intelPanel;
     this.panels['intel'] = intelPanel;
@@ -1370,10 +1359,10 @@ export class App {
     const cryptoPanel = new CryptoPanel();
     this.panels['crypto'] = cryptoPanel;
 
-    const middleeastPanel = new NewsPanel('middleeast', 'Middle East / MENA');
+    const middleeastPanel = new NewsPanel('security', t('panelSecurityDefense'));
     this.attachRelatedAssetHandlers(middleeastPanel);
-    this.newsPanels['middleeast'] = middleeastPanel;
-    this.panels['middleeast'] = middleeastPanel;
+    this.newsPanels['security'] = middleeastPanel;
+    this.panels['security'] = middleeastPanel;
 
     const layoffsPanel = new NewsPanel('layoffs', 'Layoffs Tracker');
     this.attachRelatedAssetHandlers(layoffsPanel);
@@ -1456,7 +1445,7 @@ export class App {
     this.newsPanels['ipo'] = ipoPanel;
     this.panels['ipo'] = ipoPanel;
 
-    const thinktanksPanel = new NewsPanel('thinktanks', 'Think Tanks');
+    const thinktanksPanel = new NewsPanel('thinktanks', t('panelThinkTanks'));
     this.attachRelatedAssetHandlers(thinktanksPanel);
     this.newsPanels['thinktanks'] = thinktanksPanel;
     this.panels['thinktanks'] = thinktanksPanel;
@@ -1465,22 +1454,22 @@ export class App {
     this.panels['economic'] = economicPanel;
 
     // New Regional Panels
-    const africaPanel = new NewsPanel('africa', 'Africa');
+    const africaPanel = new NewsPanel('disaster', t('panelDisasterEnv'));
     this.attachRelatedAssetHandlers(africaPanel);
-    this.newsPanels['africa'] = africaPanel;
-    this.panels['africa'] = africaPanel;
+    this.newsPanels['disaster'] = africaPanel;
+    this.panels['disaster'] = africaPanel;
 
-    const latamPanel = new NewsPanel('latam', 'Latin America');
+    const latamPanel = new NewsPanel('society', t('panelSocietyPolitics'));
     this.attachRelatedAssetHandlers(latamPanel);
-    this.newsPanels['latam'] = latamPanel;
-    this.panels['latam'] = latamPanel;
+    this.newsPanels['society'] = latamPanel;
+    this.panels['society'] = latamPanel;
 
-    const asiaPanel = new NewsPanel('asia', 'Asia-Pacific');
+    const asiaPanel = new NewsPanel('regional_asia', t('panelRegionalAsia'));
     this.attachRelatedAssetHandlers(asiaPanel);
-    this.newsPanels['asia'] = asiaPanel;
-    this.panels['asia'] = asiaPanel;
+    this.newsPanels['regional_asia'] = asiaPanel;
+    this.panels['regional_asia'] = asiaPanel;
 
-    const energyPanel = new NewsPanel('energy', 'Energy & Resources');
+    const energyPanel = new NewsPanel('energy', t('panelEnergyTrade'));
     this.attachRelatedAssetHandlers(energyPanel);
     this.newsPanels['energy'] = energyPanel;
     this.panels['energy'] = energyPanel;
@@ -1787,6 +1776,16 @@ export class App {
       this.map?.setView(regionSelect.value as MapView);
     });
 
+    // Language selector
+    const langSelect = document.getElementById('langSelect') as HTMLSelectElement;
+    langSelect?.addEventListener('change', () => {
+      setLang(langSelect.value as any);
+    });
+    // Re-render on language change — simple page reload (lang persisted in localStorage)
+    onLangChange(() => {
+      window.location.reload();
+    });
+
     // Window resize
     this.boundResizeHandler = () => {
       this.map?.render();
@@ -1990,7 +1989,7 @@ export class App {
         ([key, panel]) => `
         <div class="panel-toggle-item ${panel.enabled ? 'active' : ''}" data-panel="${key}">
           <div class="panel-toggle-checkbox">${panel.enabled ? '✓' : ''}</div>
-          <span class="panel-toggle-label">${panel.name}</span>
+          <span class="panel-toggle-label">${panel.nameKey ? t(panel.nameKey as import('@/i18n').LocaleKeys) : panel.name}</span>
         </div>
       `
       )
@@ -2120,7 +2119,12 @@ export class App {
     const now = new Date();
     const el = document.getElementById('timeDisplay');
     if (el) {
-      el.textContent = now.toUTCString().split(' ')[4] + ' UTC';
+      // Show JST (UTC+9)
+      const jst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
+      const hh = String(jst.getUTCHours()).padStart(2, '0');
+      const mm = String(jst.getUTCMinutes()).padStart(2, '0');
+      const ss = String(jst.getUTCSeconds()).padStart(2, '0');
+      el.textContent = `${hh}:${mm}:${ss} JST`;
     }
   }
 
@@ -2284,7 +2288,7 @@ export class App {
     }
   }
 
-  private async loadNewsCategory(category: string, feeds: typeof FEEDS.politics): Promise<NewsItem[]> {
+  private async loadNewsCategory(category: string, feeds: typeof FEEDS.politics, skipRender = false): Promise<NewsItem[]> {
     try {
       const panel = this.newsPanels[category];
       const renderIntervalMs = 250;
@@ -2333,12 +2337,12 @@ export class App {
 
       const items = await fetchCategoryFeeds(enabledFeeds, {
         onBatch: (partialItems) => {
-          scheduleRender(partialItems);
+          if (!skipRender) scheduleRender(partialItems);
           this.flashMapForNews(partialItems);
         },
       });
 
-      if (panel) {
+      if (panel && !skipRender) {
         if (renderTimeout) {
           clearTimeout(renderTimeout);
           renderTimeout = null;
@@ -2349,6 +2353,11 @@ export class App {
         const baseline = await updateBaseline(`news:${category}`, items.length);
         const deviation = calculateDeviation(items.length, baseline);
         panel.setDeviation(deviation.zScore, deviation.percentChange, deviation.level);
+      }
+      if (skipRender && renderTimeout) {
+        clearTimeout(renderTimeout);
+        renderTimeout = null;
+        pendingItems = null;
       }
 
       this.statusPanel?.updateFeed(category.charAt(0).toUpperCase() + category.slice(1), {
@@ -2368,20 +2377,87 @@ export class App {
     }
   }
 
+  /**
+   * After all feeds are fetched, redistribute items to topic-filtered panels
+   * based on each item's threat.category classification.
+   * This ensures panels like "災害と環境" actually show disaster items
+   * rather than whatever their generic RSS feeds returned.
+   */
+  private async redistributeNewsByTopic(): Promise<void> {
+    // Map: panel key → accepted EventCategory values
+    const PANEL_TOPIC_MAP: Record<string, string[]> = {
+      disaster: ['disaster', 'environmental', 'health'],
+      security: ['conflict', 'military', 'terrorism', 'cyber'],
+      finance: ['economic'],
+      tech: ['tech'],
+      society: ['protest', 'crime'],
+      energy: ['infrastructure'],
+      thinktanks: ['diplomatic'],
+    };
+
+    // Ordered list for assignment (first match wins — avoids an item going to multiple panels)
+    const ASSIGN_ORDER = ['disaster', 'security', 'finance', 'tech', 'energy', 'thinktanks', 'society'];
+
+    // Build reverse map: EventCategory → panel key
+    const catToPanel = new Map<string, string>();
+    for (const panelKey of ASSIGN_ORDER) {
+      for (const cat of PANEL_TOPIC_MAP[panelKey]!) {
+        if (!catToPanel.has(cat)) catToPanel.set(cat, panelKey);
+      }
+    }
+
+    // Deduplicate items by link and distribute
+    const seen = new Set<string>();
+    const buckets: Record<string, NewsItem[]> = {};
+    const uncategorized: NewsItem[] = [];
+
+    for (const item of this.allNews) {
+      if (seen.has(item.link)) continue;
+      seen.add(item.link);
+
+      const eventCat = item.threat?.category || 'general';
+      const targetPanel = catToPanel.get(eventCat);
+
+      if (targetPanel) {
+        if (!buckets[targetPanel]) buckets[targetPanel] = [];
+        buckets[targetPanel]!.push(item);
+      } else {
+        uncategorized.push(item);
+      }
+    }
+
+    // politics = catch-all for general/unmatched items
+    buckets['politics'] = uncategorized;
+
+    // Sort and render each redistributed panel + update baselines
+    for (const [panelKey, items] of Object.entries(buckets)) {
+      const panel = this.newsPanels[panelKey];
+      if (panel) {
+        items.sort((a, b) => b.pubDate.getTime() - a.pubDate.getTime());
+        panel.renderNews(items);
+
+        const baseline = await updateBaseline(`news:${panelKey}`, items.length);
+        const deviation = calculateDeviation(items.length, baseline);
+        panel.setDeviation(deviation.zScore, deviation.percentChange, deviation.level);
+      }
+      this.statusPanel?.updateFeed(panelKey.charAt(0).toUpperCase() + panelKey.slice(1), {
+        status: 'ok',
+        itemCount: items.length,
+      });
+    }
+  }
+
   private async loadNews(): Promise<void> {
     // Build categories dynamically based on what feeds exist
     const allCategories = [
       { key: 'politics', feeds: FEEDS.politics },
+      { key: 'security', feeds: FEEDS.security },
       { key: 'tech', feeds: FEEDS.tech },
       { key: 'finance', feeds: FEEDS.finance },
-      { key: 'gov', feeds: FEEDS.gov },
-      { key: 'middleeast', feeds: FEEDS.middleeast },
-      { key: 'africa', feeds: FEEDS.africa },
-      { key: 'latam', feeds: FEEDS.latam },
-      { key: 'asia', feeds: FEEDS.asia },
+      { key: 'disaster', feeds: FEEDS.disaster },
+      { key: 'regional_asia', feeds: FEEDS.regional_asia },
+      { key: 'society', feeds: FEEDS.society },
       { key: 'energy', feeds: FEEDS.energy },
-      { key: 'layoffs', feeds: FEEDS.layoffs },
-      { key: 'ai', feeds: FEEDS.ai },
       { key: 'thinktanks', feeds: FEEDS.thinktanks },
       // Tech variant categories
       { key: 'startups', feeds: FEEDS.startups },
@@ -2391,7 +2467,7 @@ export class App {
       { key: 'accelerators', feeds: FEEDS.accelerators },
       { key: 'funding', feeds: FEEDS.funding },
       { key: 'producthunt', feeds: FEEDS.producthunt },
-      { key: 'security', feeds: FEEDS.security },
+      { key: 'ai', feeds: FEEDS.ai },
       { key: 'policy', feeds: FEEDS.policy },
       { key: 'hardware', feeds: FEEDS.hardware },
       { key: 'cloud', feeds: FEEDS.cloud },
@@ -2402,9 +2478,14 @@ export class App {
     // Filter to only categories that have feeds defined
     const categories = allCategories.filter(c => c.feeds && c.feeds.length > 0);
 
-    // Fetch all categories in parallel
+    // Panels whose items will be redistributed by topic (threat.category) after all feeds load
+    const TOPIC_FILTERED_PANELS = new Set([
+      'politics', 'security', 'finance', 'tech', 'disaster', 'society', 'energy', 'thinktanks',
+    ]);
+
+    // Fetch all categories in parallel (skip individual panel rendering for topic-filtered panels)
     const categoryResults = await Promise.allSettled(
-      categories.map(({ key, feeds }) => this.loadNewsCategory(key, feeds))
+      categories.map(({ key, feeds }) => this.loadNewsCategory(key, feeds, TOPIC_FILTERED_PANELS.has(key)))
     );
 
     // Collect successful results
@@ -2445,6 +2526,10 @@ export class App {
 
     this.allNews = collectedNews;
     this.initialLoadComplete = true;
+
+    // Redistribute news items to topic-filtered panels based on threat.category
+    await this.redistributeNewsByTopic();
+
     // Temporal baseline: report news volume
     updateAndCheck([
       { type: 'news', region: 'global', count: collectedNews.length },
@@ -2464,8 +2549,8 @@ export class App {
         ? await clusterNewsHybrid(this.allNews)
         : await analysisWorker.clusterNews(this.allNews);
 
-      // Update AI Insights panel with new clusters (if ML available)
-      if (mlWorker.isAvailable && this.latestClusters.length > 0) {
+      // Update AI Insights panel with new clusters
+      if (this.latestClusters.length > 0) {
         const insightsPanel = this.panels['insights'] as InsightsPanel | undefined;
         insightsPanel?.updateInsights(this.latestClusters);
       }
@@ -2565,22 +2650,29 @@ export class App {
   }
 
   private async loadNatural(): Promise<void> {
-    // Load both USGS earthquakes and NASA EONET natural events in parallel
-    const [earthquakeResult, eonetResult] = await Promise.allSettled([
+    // Load USGS earthquakes, JMA earthquakes, and NASA EONET natural events in parallel
+    const [earthquakeResult, jmaResult, eonetResult] = await Promise.allSettled([
       fetchEarthquakes(),
+      fetchJMAEarthquakes(),
       fetchNaturalEvents(30),
     ]);
 
-    // Handle earthquakes (USGS)
-    if (earthquakeResult.status === 'fulfilled') {
-      this.map?.setEarthquakes(earthquakeResult.value);
-      ingestEarthquakes(earthquakeResult.value);
-      this.statusPanel?.updateApi('USGS', { status: 'ok' });
-      dataFreshness.recordUpdate('usgs', earthquakeResult.value.length);
+    // Merge USGS + JMA earthquakes (deduplicate by proximity: 50km + 10min)
+    const usgsQuakes = earthquakeResult.status === 'fulfilled' ? earthquakeResult.value : [];
+    const jmaQuakes = jmaResult.status === 'fulfilled' ? jmaResult.value : [];
+    const merged = this.mergeEarthquakes(usgsQuakes, jmaQuakes);
+
+    if (merged.length > 0) {
+      this.map?.setEarthquakes(merged);
+      ingestEarthquakes(merged);
+      this.statusPanel?.updateApi('USGS', { status: earthquakeResult.status === 'fulfilled' ? 'ok' : 'error' });
+      this.statusPanel?.updateApi('JMA', { status: jmaResult.status === 'fulfilled' ? 'ok' : 'error' });
+      dataFreshness.recordUpdate('usgs', merged.length);
     } else {
       this.map?.setEarthquakes([]);
       this.statusPanel?.updateApi('USGS', { status: 'error' });
-      dataFreshness.recordError('usgs', String(earthquakeResult.reason));
+      this.statusPanel?.updateApi('JMA', { status: 'error' });
+      dataFreshness.recordError('usgs', 'No earthquake data');
     }
 
     // Handle natural events (EONET - storms, fires, volcanoes, etc.)
@@ -2598,9 +2690,32 @@ export class App {
     }
 
     // Set layer ready based on combined data
-    const hasEarthquakes = earthquakeResult.status === 'fulfilled' && earthquakeResult.value.length > 0;
+    const hasEarthquakes = merged.length > 0;
     const hasEonet = eonetResult.status === 'fulfilled' && eonetResult.value.length > 0;
     this.map?.setLayerReady('natural', hasEarthquakes || hasEonet);
+  }
+
+  /**
+   * Merge USGS + JMA earthquake data, deduplicating by proximity (50km + 10min).
+   * JMA data enriches with shindo intensity; prefer JMA when duplicated.
+   */
+  private mergeEarthquakes(usgs: import('@/types').Earthquake[], jma: import('@/types').Earthquake[]): import('@/types').Earthquake[] {
+    const merged = [...jma]; // Start with JMA (has shindo data)
+
+    for (const uq of usgs) {
+      const isDuplicate = jma.some(jq => {
+        const dlat = uq.lat - jq.lat;
+        const dlon = uq.lon - jq.lon;
+        const distKm = Math.sqrt(dlat * dlat + dlon * dlon) * 111; // rough km
+        const timeDiffMin = Math.abs(uq.time.getTime() - jq.time.getTime()) / 60000;
+        return distKm < 50 && timeDiffMin < 10;
+      });
+      if (!isDuplicate) {
+        merged.push(uq);
+      }
+    }
+
+    return merged.sort((a, b) => b.time.getTime() - a.time.getTime());
   }
 
   private async loadTechEvents(): Promise<void> {
@@ -2650,7 +2765,7 @@ export class App {
         this.searchModal.registerSource('techevent', mapEvents.map((e: { id: string; title: string; location: string; startDate: string }) => ({
           id: e.id,
           title: e.title,
-          subtitle: `${e.location} • ${new Date(e.startDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`,
+          subtitle: `${e.location} •${new Date(e.startDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`,
           data: e,
         })));
       }
@@ -2664,11 +2779,35 @@ export class App {
 
   private async loadWeatherAlerts(): Promise<void> {
     try {
-      const alerts = await fetchWeatherAlerts();
-      this.map?.setWeatherAlerts(alerts);
-      this.map?.setLayerReady('weather', alerts.length > 0);
-      this.statusPanel?.updateFeed('Weather', { status: 'ok', itemCount: alerts.length });
-      dataFreshness.recordUpdate('weather', alerts.length);
+      const [jmaAlerts, forecasts] = await Promise.allSettled([
+        fetchJMAWeatherAlerts(),
+        fetchJapanForecasts(),
+      ]);
+
+      // Convert JMA alerts to the WeatherAlert format expected by the map
+      const alerts = jmaAlerts.status === 'fulfilled' ? jmaAlerts.value : [];
+      const weatherAlerts = alerts.map(a => ({
+        id: a.id,
+        event: a.event,
+        severity: a.severity,
+        headline: a.headline,
+        description: a.headline,
+        areaDesc: a.area,
+        onset: a.issued,
+        expires: new Date(a.issued.getTime() + 24 * 60 * 60 * 1000), // JMA doesn't always have expiry
+        coordinates: a.coordinates ? [a.coordinates as [number, number]] : [],
+        centroid: a.coordinates,
+      }));
+
+      this.map?.setWeatherAlerts(weatherAlerts);
+      this.map?.setLayerReady('weather', weatherAlerts.length > 0);
+      this.statusPanel?.updateFeed('Weather', { status: 'ok', itemCount: weatherAlerts.length });
+      dataFreshness.recordUpdate('weather', weatherAlerts.length);
+
+      // Store forecasts for city weather display (if component exists)
+      if (forecasts.status === 'fulfilled') {
+        console.log(`[App] Japan city forecasts loaded: ${forecasts.value.length} cities`);
+      }
     } catch (error) {
       this.map?.setLayerReady('weather', false);
       this.statusPanel?.updateFeed('Weather', { status: 'error' });

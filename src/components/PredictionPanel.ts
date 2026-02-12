@@ -1,12 +1,13 @@
 import { Panel } from './Panel';
 import type { PredictionMarket } from '@/types';
 import { escapeHtml, sanitizeUrl } from '@/utils/sanitize';
+import { t } from '@/i18n';
 
 export class PredictionPanel extends Panel {
   constructor() {
     super({
       id: 'polymarket',
-      title: 'Prediction Markets',
+      title: t('panelPredictionMarkets'),
       infoTooltip: `<strong>Prediction Markets</strong>
         Real-money forecasting markets:
         <ul>
@@ -27,7 +28,7 @@ export class PredictionPanel extends Panel {
 
   public renderPredictions(data: PredictionMarket[]): void {
     if (data.length === 0) {
-      this.showError('Failed to load predictions');
+      this.showError(t('failedLoadPredictions'));
       return;
     }
 
@@ -45,13 +46,13 @@ export class PredictionPanel extends Panel {
         return `
       <div class="prediction-item">
         ${titleHtml}
-        ${volumeStr ? `<div class="prediction-volume">Vol: ${volumeStr}</div>` : ''}
+        ${volumeStr ? `<div class="prediction-volume">${t('predictionVol').replace('{amount}', volumeStr)}</div>` : ''}
         <div class="prediction-bar">
           <div class="prediction-yes" style="width: ${yesPercent}%">
-            <span class="prediction-label">Yes ${yesPercent}%</span>
+            <span class="prediction-label">${t('predictionYesPercent', yesPercent)}</span>
           </div>
           <div class="prediction-no" style="width: ${noPercent}%">
-            <span class="prediction-label">No ${noPercent}%</span>
+            <span class="prediction-label">${t('predictionNoPercent', noPercent)}</span>
           </div>
         </div>
       </div>

@@ -2,8 +2,9 @@ export const config = { runtime: 'edge' };
 
 export default async function handler() {
   try {
+    // Fetch earthquakes in the Japan / Western Pacific region (M2.5+ for Japan sensitivity)
     const response = await fetch(
-      'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson',
+      'https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&minmagnitude=2.5&limit=100&minlatitude=20&maxlatitude=50&minlongitude=120&maxlongitude=155&orderby=time',
       {
         headers: {
           'Accept': 'application/json',

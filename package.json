@@ -5,10 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "dev:tech": "VITE_VARIANT=tech vite",
+    "dev:tech": "cross-env VITE_VARIANT=tech vite",
     "build": "tsc && vite build",
-    "build:full": "VITE_VARIANT=full tsc && VITE_VARIANT=full vite build",
-    "build:tech": "VITE_VARIANT=tech tsc && VITE_VARIANT=tech vite build",
+    "build:full": "cross-env VITE_VARIANT=full tsc && cross-env VITE_VARIANT=full vite build",
+    "build:tech": "cross-env VITE_VARIANT=tech tsc && cross-env VITE_VARIANT=tech vite build",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview"
   },
@@ -17,6 +17,7 @@
     "@types/maplibre-gl": "^1.13.2",
     "@types/topojson-client": "^3.1.5",
     "@types/topojson-specification": "^1.0.5",
+    "cross-env": "^7.0.3",
     "typescript": "^5.7.2",
     "vite": "^6.0.7",
     "ws": "^8.19.0"

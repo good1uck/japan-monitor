@@ -13,8 +13,8 @@ export class MobileWarningModal {
           <span class="mobile-warning-title">Mobile View</span>
         </div>
         <div class="mobile-warning-content">
-          <p>You're viewing a simplified mobile version focused on MENA region with essential layers enabled.</p>
-          <p>Tip: Use the view buttons (GLOBAL/US/MENA) to switch regions. Tap markers to see details.</p>
+          <p>You're viewing a simplified mobile version focused on Japan with essential layers enabled.</p>
+          <p>Tip: Use the region selector to switch between Japanese regions. Tap markers to see details.</p>
         </div>
         <div class="mobile-warning-footer">
           <label class="mobile-warning-remember">

@@ -1,4 +1,4 @@
-// Tech/AI variant - startups.worldmonitor.app
+// Tech/AI variant - japanmonitor.app/tech
 import type { PanelConfig, MapLayers } from '@/types';
 import type { VariantConfig } from './base';
 

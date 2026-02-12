@@ -90,77 +90,38 @@ export function getLearningProgress(): { inLearning: boolean; remainingMinutes: 
 }
 
 const COUNTRY_KEYWORDS: Record<string, string[]> = {
+  JP: ['japan', 'tokyo', 'japanese', 'kishida', 'diet', 'jsdf', 'boj', 'kantei'],
   US: ['united states', 'usa', 'america', 'washington', 'biden', 'trump', 'pentagon'],
+  CN: ['china', 'beijing', 'xi jinping', 'prc', 'pla'],
+  KR: ['south korea', 'seoul', 'korean', 'yoon', 'rok'],
+  KP: ['north korea', 'pyongyang', 'kim jong', 'dprk'],
   RU: ['russia', 'moscow', 'kremlin', 'putin'],
-  CN: ['china', 'beijing', 'xi jinping', 'prc'],
-  UA: ['ukraine', 'kyiv', 'zelensky', 'donbas'],
-  IR: ['iran', 'tehran', 'khamenei', 'irgc'],
-  IL: ['israel', 'tel aviv', 'netanyahu', 'idf', 'gaza'],
-  TW: ['taiwan', 'taipei'],
-  KP: ['north korea', 'pyongyang', 'kim jong'],
-  SA: ['saudi arabia', 'riyadh', 'mbs'],
-  TR: ['turkey', 'ankara', 'erdogan'],
-  PL: ['poland', 'warsaw'],
-  DE: ['germany', 'berlin'],
-  FR: ['france', 'paris', 'macron'],
-  GB: ['britain', 'uk', 'london', 'starmer'],
-  IN: ['india', 'delhi', 'modi'],
-  PK: ['pakistan', 'islamabad'],
-  SY: ['syria', 'damascus', 'assad'],
-  YE: ['yemen', 'sanaa', 'houthi'],
-  MM: ['myanmar', 'burma', 'rangoon'],
-  VE: ['venezuela', 'caracas', 'maduro'],
+  TW: ['taiwan', 'taipei', 'tsmc'],
 };
 
 // Geopolitical baseline risk scores (0-50)
 // Reflects inherent instability regardless of current events
 const BASELINE_RISK: Record<string, number> = {
-  US: 5,    // Stable democracy, high media coverage inflates event counts
-  RU: 35,   // Authoritarian, active in Ukraine conflict
-  CN: 25,   // Authoritarian, Taiwan tensions, internal repression
-  UA: 50,   // Active war zone
-  IR: 40,   // Authoritarian, regional tensions, under-reported
-  IL: 45,   // Active conflict with Gaza/Lebanon
-  TW: 30,   // China tensions, invasion risk
-  KP: 45,   // Rogue state, nuclear threat, near-zero reporting
-  SA: 20,   // Regional tensions but relatively stable
-  TR: 25,   // Regional involvement, internal tensions
-  PL: 10,   // NATO frontline but stable
-  DE: 5,    // Stable democracy
-  FR: 10,   // Social tensions but stable
-  GB: 5,    // Stable democracy
-  IN: 20,   // Regional tensions, internal issues
-  PK: 35,   // Nuclear state, instability, terrorism
-  SY: 50,   // Active civil war
-  YE: 50,   // Active civil war
-  MM: 45,   // Military coup, civil conflict
-  VE: 40,   // Economic collapse, authoritarian
+  JP: 10,   // Stable democracy, earthquake/disaster risk, constitutional tensions
+  US: 5,    // Stable democracy, alliance partner
+  CN: 25,   // Authoritarian, Taiwan tensions, Senkaku disputes
+  KR: 15,   // Democracy, North Korea threat, historical tensions with Japan
+  KP: 45,   // Rogue state, nuclear/missile threat to Japan
+  RU: 30,   // Authoritarian, Northern Territories dispute, military provocations
+  TW: 30,   // China tensions, invasion risk, supply chain impact
 };
 
 // Event significance multipliers
 // Higher = each event is more significant (authoritarian states where events are suppressed)
 // Lower = events are common/expected (open democracies with high media coverage)
 const EVENT_MULTIPLIER: Record<string, number> = {
-  US: 0.3,  // Many protests normal, over-reported
-  RU: 2.0,  // Protests rare and significant
+  JP: 0.8,  // Open democracy, natural disasters frequent
+  US: 0.3,  // Many events, over-reported
   CN: 2.5,  // Any protest is major (heavily suppressed)
-  UA: 0.8,  // War context, events expected
-  IR: 2.0,  // Protests suppressed, significant when occur
-  IL: 0.7,  // Frequent conflict, well-documented
-  TW: 1.5,  // Events significant
+  KR: 0.8,  // Open democracy
   KP: 3.0,  // Almost no reporting, any event = major
-  SA: 2.0,  // Suppressed
-  TR: 1.2,  // Some suppression
-  PL: 0.8,  // Open democracy
-  DE: 0.5,  // Protests normal
-  FR: 0.6,  // Protests common
-  GB: 0.5,  // Open democracy
-  IN: 0.8,  // Large democracy, many events
-  PK: 1.5,  // Some suppression
-  SY: 0.7,  // War zone, events expected
-  YE: 0.7,  // War zone, events expected
-  MM: 1.8,  // Military suppression
-  VE: 1.8,  // Suppressed
+  RU: 2.0,  // Protests rare and significant
+  TW: 1.5,  // Events significant
 };
 
 const countryDataMap = new Map<string, CountryData>();

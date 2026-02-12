@@ -52,6 +52,7 @@ import {
   CRITICAL_MINERALS,
 } from '@/config';
 import { MapPopup, type PopupType } from './MapPopup';
+import { t } from '@/i18n';
 import {
   updateHotspotEscalation,
   getHotspotEscalation,
@@ -63,7 +64,7 @@ import { getCountryScore } from '@/services/country-instability';
 import { getAlertsNearLocation } from '@/services/geo-convergence';
 
 export type TimeRange = '1h' | '6h' | '24h' | '48h' | '7d' | 'all';
-export type DeckMapView = 'global' | 'america' | 'mena' | 'eu' | 'asia' | 'latam' | 'africa' | 'oceania';
+export type DeckMapView = 'japan' | 'kanto' | 'kansai' | 'tohoku' | 'kyushu' | 'hokkaido' | 'okinawa' | 'chubu' | 'chugoku_shikoku';
 
 interface DeckMapState {
   zoom: number;
@@ -92,14 +93,15 @@ interface TechEventMarker {
 
 // View presets with longitude, latitude, zoom
 const VIEW_PRESETS: Record<DeckMapView, { longitude: number; latitude: number; zoom: number }> = {
-  global: { longitude: 0, latitude: 20, zoom: 1.5 },
-  america: { longitude: -95, latitude: 38, zoom: 3 },
-  mena: { longitude: 45, latitude: 28, zoom: 3.5 },
-  eu: { longitude: 15, latitude: 50, zoom: 3.5 },
-  asia: { longitude: 105, latitude: 35, zoom: 3 },
-  latam: { longitude: -60, latitude: -15, zoom: 3 },
-  africa: { longitude: 20, latitude: 5, zoom: 3 },
-  oceania: { longitude: 135, latitude: -25, zoom: 3.5 },
+  japan: { longitude: 137.0, latitude: 37.5, zoom: 5 },
+  kanto: { longitude: 139.7, latitude: 35.7, zoom: 8 },
+  kansai: { longitude: 135.5, latitude: 34.7, zoom: 8 },
+  tohoku: { longitude: 140.3, latitude: 39.0, zoom: 7 },
+  kyushu: { longitude: 131.0, latitude: 33.0, zoom: 7 },
+  hokkaido: { longitude: 143.0, latitude: 43.0, zoom: 7 },
+  okinawa: { longitude: 127.7, latitude: 26.3, zoom: 8 },
+  chubu: { longitude: 137.0, latitude: 36.2, zoom: 7.5 },
+  chugoku_shikoku: { longitude: 133.5, latitude: 34.0, zoom: 7.5 },
 };
 
 // Zoom thresholds for layer visibility and labels (matches old Map.ts)
@@ -113,6 +115,12 @@ const LAYER_ZOOM_THRESHOLDS: Partial<Record<keyof MapLayers, { minZoom: number; 
   datacenters: { minZoom: 5 },
   irradiators: { minZoom: 4 },
   spaceports: { minZoom: 3 },
+  waterways: { minZoom: 3 },
+  minerals: { minZoom: 3 },
+  ais: { minZoom: 3 },
+  pipelines: { minZoom: 2 },
+  cables: { minZoom: 2 },
+  military: { minZoom: 2 },
 };
 // Export for external use
 export { LAYER_ZOOM_THRESHOLDS };
@@ -210,6 +218,13 @@ export class DeckGLMap {
   private renderPaused = false;
   private renderPending = false;
   private resizeObserver: ResizeObserver | null = null;
+
+  // Performance: throttle/debounce timers
+  private clusterRafId: number | null = null;
+  private zoomEndDebounceId: ReturnType<typeof setTimeout> | null = null;
+  private lastZoomLevel: number = -1;
+  // Cache for conflict zones GeoJSON (expensive to rebuild)
+  private conflictGeoJsonCache: ReturnType<typeof this.buildConflictGeoJson> | null = null;
 
   constructor(container: HTMLElement, initialState: DeckMapState) {
     this.container = container;
@@ -310,6 +325,9 @@ export class DeckGLMap {
       zoom: preset.zoom,
       attributionControl: false,
       interactive: true,
+      // Performance: faster tile fades and larger cache
+      fadeDuration: 0,
+      maxTileCacheSize: 128,
     });
     // MapboxOverlay handles all view state sync automatically
   }
@@ -329,16 +347,34 @@ export class DeckGLMap {
 
     this.maplibreMap.addControl(this.deckOverlay as unknown as maplibregl.IControl);
 
-    // Update cluster overlays when map moves/zooms
-    this.maplibreMap.on('move', () => this.renderClusterOverlays());
-    this.maplibreMap.on('zoom', () => this.renderClusterOverlays());
+    // Update cluster overlays when map moves/zooms — throttled via rAF
+    const scheduleClusterUpdate = () => {
+      if (this.clusterRafId == null) {
+        this.clusterRafId = requestAnimationFrame(() => {
+          this.clusterRafId = null;
+          this.renderClusterOverlays();
+        });
+      }
+    };
+    this.maplibreMap.on('move', scheduleClusterUpdate);
+    this.maplibreMap.on('zoom', scheduleClusterUpdate);
 
     // Rebuild deck.gl layers on zoom change for progressive disclosure & opacity
+    // Debounced: only rebuild once zoom settles (skip intermediate zoomend events)
+    this.lastZoomLevel = this.maplibreMap.getZoom();
     this.maplibreMap.on('zoomend', () => {
-      setTimeout(() => {
-        this.maplibreMap?.resize();
-        this.deckOverlay?.setProps({ layers: this.buildLayers() });
-      }, 50);
+      if (this.zoomEndDebounceId) clearTimeout(this.zoomEndDebounceId);
+      this.zoomEndDebounceId = setTimeout(() => {
+        this.zoomEndDebounceId = null;
+        const newZoom = this.maplibreMap?.getZoom() || 0;
+        // Only rebuild layers if zoom changed enough to affect visibility thresholds
+        const oldBucket = Math.floor(this.lastZoomLevel);
+        const newBucket = Math.floor(newZoom);
+        if (oldBucket !== newBucket) {
+          this.deckOverlay?.setProps({ layers: this.buildLayers() });
+        }
+        this.lastZoomLevel = newZoom;
+      }, 150);
     });
   }
 
@@ -422,8 +458,18 @@ export class DeckGLMap {
   }
 
   // Render HTML cluster overlays on top of deck.gl
+  // Called via rAF throttle from move/zoom events
   private renderClusterOverlays(): void {
     if (!this.clusterOverlay || !this.maplibreMap) return;
+
+    // Performance: skip expensive DOM reconstruction if map is actively being dragged/pinched
+    // The rAF throttle already limits to ~60fps but the O(n²) clustering is still heavy
+    if (this.maplibreMap.isMoving() && this.maplibreMap.isZooming()) {
+      // During simultaneous pan+zoom (pinch gesture), just hide overlays
+      this.clusterOverlay.style.display = 'none';
+      return;
+    }
+    this.clusterOverlay.style.display = '';
     this.clusterOverlay.innerHTML = '';
 
     const zoom = this.maplibreMap.getZoom();
@@ -751,22 +797,28 @@ export class DeckGLMap {
     return zoom >= threshold.minZoom;
   }
 
+  /** Disable pickable (hover/click hit-testing) at low zoom for performance */
+  private isPickable(minZoom = 3): boolean {
+    const zoom = this.maplibreMap?.getZoom() || 2;
+    return zoom >= minZoom;
+  }
+
   private buildLayers(): LayersList {
     const layers: (Layer | null | false)[] = [];
     const { layers: mapLayers } = this.state;
 
-    // Undersea cables layer
-    if (mapLayers.cables) {
+    // Undersea cables layer — hidden at very low zoom
+    if (mapLayers.cables && this.isLayerVisible('cables')) {
       layers.push(this.createCablesLayer());
     }
 
-    // Pipelines layer
-    if (mapLayers.pipelines) {
+    // Pipelines layer — hidden at very low zoom
+    if (mapLayers.pipelines && this.isLayerVisible('pipelines')) {
       layers.push(this.createPipelinesLayer());
     }
 
     // Conflict zones layer
-    if (mapLayers.conflicts) {
+    if (mapLayers.conflicts && this.isLayerVisible('conflicts')) {
       layers.push(this.createConflictZonesLayer());
     }
 
@@ -826,28 +878,28 @@ export class DeckGLMap {
       layers.push(this.createOutagesLayer());
     }
 
-    // AIS density layer
-    if (mapLayers.ais && this.aisDensity.length > 0) {
+    // AIS density layer — zoom-gated
+    if (mapLayers.ais && this.isLayerVisible('ais') && this.aisDensity.length > 0) {
       layers.push(this.createAisDensityLayer());
     }
 
-    // AIS disruptions layer (spoofing/jamming)
-    if (mapLayers.ais && this.aisDisruptions.length > 0) {
+    // AIS disruptions layer (spoofing/jamming) — zoom-gated
+    if (mapLayers.ais && this.isLayerVisible('ais') && this.aisDisruptions.length > 0) {
       layers.push(this.createAisDisruptionsLayer());
     }
 
-    // Strategic ports layer (shown with AIS)
-    if (mapLayers.ais) {
+    // Strategic ports layer (shown with AIS) — zoom-gated
+    if (mapLayers.ais && this.isLayerVisible('ais')) {
       layers.push(this.createPortsLayer());
     }
 
-    // Cable advisories layer (shown with cables)
-    if (mapLayers.cables && this.cableAdvisories.length > 0) {
+    // Cable advisories layer (shown with cables) — zoom-gated
+    if (mapLayers.cables && this.isLayerVisible('cables') && this.cableAdvisories.length > 0) {
       layers.push(this.createCableAdvisoriesLayer());
     }
 
-    // Repair ships layer (shown with cables)
-    if (mapLayers.cables && this.repairShips.length > 0) {
+    // Repair ships layer (shown with cables) — zoom-gated
+    if (mapLayers.cables && this.isLayerVisible('cables') && this.repairShips.length > 0) {
       layers.push(this.createRepairShipsLayer());
     }
 
@@ -858,28 +910,28 @@ export class DeckGLMap {
 
     // Protests layer - rendered via HTML overlays in renderClusterOverlays() for clustering support
 
-    // Military vessels layer
-    if (mapLayers.military && this.militaryVessels.length > 0) {
+    // Military vessels layer — zoom-gated
+    if (mapLayers.military && this.isLayerVisible('military') && this.militaryVessels.length > 0) {
       layers.push(this.createMilitaryVesselsLayer());
     }
 
-    // Military vessel clusters layer
-    if (mapLayers.military && this.militaryVesselClusters.length > 0) {
+    // Military vessel clusters layer — zoom-gated
+    if (mapLayers.military && this.isLayerVisible('military') && this.militaryVesselClusters.length > 0) {
       layers.push(this.createMilitaryVesselClustersLayer());
     }
 
-    // Military flights layer
-    if (mapLayers.military && this.militaryFlights.length > 0) {
+    // Military flights layer — zoom-gated
+    if (mapLayers.military && this.isLayerVisible('military') && this.militaryFlights.length > 0) {
       layers.push(this.createMilitaryFlightsLayer());
     }
 
-    // Military flight clusters layer
-    if (mapLayers.military && this.militaryFlightClusters.length > 0) {
+    // Military flight clusters layer — zoom-gated
+    if (mapLayers.military && this.isLayerVisible('military') && this.militaryFlightClusters.length > 0) {
       layers.push(this.createMilitaryFlightClustersLayer());
     }
 
-    // Strategic waterways layer
-    if (mapLayers.waterways) {
+    // Strategic waterways layer — zoom-gated
+    if (mapLayers.waterways && this.isLayerVisible('waterways')) {
       layers.push(this.createWaterwaysLayer());
     }
 
@@ -888,8 +940,8 @@ export class DeckGLMap {
       layers.push(this.createEconomicCentersLayer());
     }
 
-    // Critical minerals layer
-    if (mapLayers.minerals) {
+    // Critical minerals layer — zoom-gated
+    if (mapLayers.minerals && this.isLayerVisible('minerals')) {
       layers.push(this.createMineralsLayer());
     }
 
@@ -936,7 +988,7 @@ export class DeckGLMap {
       getWidth: (d) => highlightedCables.has(d.id) ? 3 : 1,
       widthMinPixels: 1,
       widthMaxPixels: 5,
-      pickable: true,
+      pickable: this.isPickable(4),
     });
   }
 
@@ -959,27 +1011,19 @@ export class DeckGLMap {
       getWidth: (d) => highlightedPipelines.has(d.id) ? 3 : 1.5,
       widthMinPixels: 1,
       widthMaxPixels: 4,
-      pickable: true,
+      pickable: this.isPickable(4),
     });
   }
 
   private createConflictZonesLayer(): GeoJsonLayer {
-    const geojsonData = {
-      type: 'FeatureCollection' as const,
-      features: CONFLICT_ZONES.map(zone => ({
-        type: 'Feature' as const,
-        properties: { id: zone.id, name: zone.name, intensity: zone.intensity },
-        geometry: {
-          type: 'Polygon' as const,
-          // Coords are already [lon, lat] which is GeoJSON standard
-          coordinates: [zone.coords],
-        },
-      })),
-    };
+    // Cache the GeoJSON data — it never changes at runtime
+    if (!this.conflictGeoJsonCache) {
+      this.conflictGeoJsonCache = this.buildConflictGeoJson();
+    }
 
     return new GeoJsonLayer({
       id: 'conflict-zones-layer',
-      data: geojsonData,
+      data: this.conflictGeoJsonCache,
       filled: true,
       stroked: true,
       getFillColor: () => COLORS.conflict,
@@ -988,6 +1032,20 @@ export class DeckGLMap {
       lineWidthMinPixels: 1,
       pickable: true,
     });
+  }
+
+  private buildConflictGeoJson() {
+    return {
+      type: 'FeatureCollection' as const,
+      features: CONFLICT_ZONES.map(zone => ({
+        type: 'Feature' as const,
+        properties: { id: zone.id, name: zone.name, intensity: zone.intensity },
+        geometry: {
+          type: 'Polygon' as const,
+          coordinates: [zone.coords],
+        },
+      })),
+    };
   }
 
   private createBasesLayer(): IconLayer {
@@ -1204,6 +1262,17 @@ export class DeckGLMap {
       getPosition: (d) => [d.lon, d.lat],
       getRadius: (d) => Math.pow(2, d.magnitude) * 1000,
       getFillColor: (d) => {
+        // Use shindo-based coloring for JMA earthquakes
+        if (d.source === 'jma' && d.maxShindo != null) {
+          const s = d.maxShindo;
+          if (s >= 60) return [139, 0, 22, 230] as [number, number, number, number]; // 震度6+: 紫紅
+          if (s >= 50) return [255, 0, 0, 220] as [number, number, number, number];  // 震度5+: 赤
+          if (s >= 40) return [255, 100, 0, 200] as [number, number, number, number]; // 震度4: 橙
+          if (s >= 30) return [255, 180, 0, 200] as [number, number, number, number]; // 震度3: 黄橙
+          if (s >= 20) return [0, 100, 255, 180] as [number, number, number, number]; // 震度2: 青
+          return [100, 180, 255, 160] as [number, number, number, number];             // 震度1: 水色
+        }
+        // Fallback: magnitude-based coloring for USGS
         const mag = d.magnitude;
         if (mag >= 6) return [255, 0, 0, 200] as [number, number, number, number];
         if (mag >= 5) return [255, 100, 0, 200] as [number, number, number, number];
@@ -1628,7 +1697,9 @@ export class DeckGLMap {
     }
 
     if (layerId === 'earthquakes-layer') {
-      return { html: `<div class="deckgl-tooltip"><strong>M${(obj.magnitude || 0).toFixed(1)} Earthquake</strong><br/>${obj.place || ''}</div>` };
+      const shindoInfo = obj.shindoLabel ? `<br/><small>震度 ${obj.shindoLabel}</small>` : '';
+      const tsunamiInfo = obj.tsunamiStatus && obj.tsunamiStatus !== 'none' ? `<br/><small style="color:#ff4444">⚠ 津波${obj.tsunamiStatus === 'warning' ? '警報' : '注意報'}</small>` : '';
+      return { html: `<div class="deckgl-tooltip"><strong>M${(obj.magnitude || 0).toFixed(1)} 地震</strong><br/>${obj.place || ''}${shindoInfo}${tsunamiInfo}</div>` };
     }
 
     if (layerId === 'military-vessels-layer') {
@@ -1681,8 +1752,8 @@ export class DeckGLMap {
     }
 
     if (layerId === 'weather-layer') {
-      const area = obj.areaDesc ? `<br/><small>${obj.areaDesc.slice(0, 50)}${obj.areaDesc.length > 50 ? '...' : ''}</small>` : '';
-      return { html: `<div class="deckgl-tooltip"><strong>${obj.event || 'Weather Alert'}</strong><br/>${obj.severity || ''}${area}</div>` };
+      const area = obj.areaDesc ? `<br/><small>${obj.areaDesc.slice(0, 60)}${obj.areaDesc.length > 60 ? '...' : ''}</small>` : '';
+      return { html: `<div class="deckgl-tooltip"><strong>${obj.event || '気象警報'}</strong><br/>${obj.severity || ''}${area}</div>` };
     }
 
     if (layerId === 'outages-layer') {
@@ -1952,32 +2023,32 @@ export class DeckGLMap {
           { key: 'fires', label: 'Fires', icon: '&#128293;' },
         ]
       : [
-          { key: 'hotspots', label: 'Intel Hotspots', icon: '&#127919;' },
-          { key: 'conflicts', label: 'Conflict Zones', icon: '&#9876;' },
-          { key: 'bases', label: 'Military Bases', icon: '&#127963;' },
-          { key: 'nuclear', label: 'Nuclear Sites', icon: '&#9762;' },
-          { key: 'irradiators', label: 'Gamma Irradiators', icon: '&#9888;' },
-          { key: 'spaceports', label: 'Spaceports', icon: '&#128640;' },
-          { key: 'cables', label: 'Undersea Cables', icon: '&#128268;' },
-          { key: 'pipelines', label: 'Pipelines', icon: '&#128738;' },
-          { key: 'datacenters', label: 'AI Data Centers', icon: '&#128421;' },
-          { key: 'military', label: 'Military Activity', icon: '&#9992;' },
-          { key: 'ais', label: 'Ship Traffic', icon: '&#128674;' },
-          { key: 'flights', label: 'Flight Delays', icon: '&#9992;' },
-          { key: 'protests', label: 'Protests', icon: '&#128226;' },
-          { key: 'weather', label: 'Weather Alerts', icon: '&#9928;' },
-          { key: 'outages', label: 'Internet Outages', icon: '&#128225;' },
-          { key: 'natural', label: 'Natural Events', icon: '&#127755;' },
-          { key: 'fires', label: 'Fires', icon: '&#128293;' },
-          { key: 'waterways', label: 'Strategic Waterways', icon: '&#9875;' },
-          { key: 'economic', label: 'Economic Centers', icon: '&#128176;' },
-          { key: 'minerals', label: 'Critical Minerals', icon: '&#128142;' },
+          { key: 'hotspots', label: t('layerHotspots'), icon: '&#127919;' },
+          { key: 'conflicts', label: t('layerConflicts'), icon: '&#9876;' },
+          { key: 'bases', label: t('layerBases'), icon: '&#127963;' },
+          { key: 'nuclear', label: t('layerNuclear'), icon: '&#9762;' },
+          { key: 'irradiators', label: t('layerIrradiators'), icon: '&#9888;' },
+          { key: 'spaceports', label: t('layerSpaceports'), icon: '&#128640;' },
+          { key: 'cables', label: t('layerCables'), icon: '&#128268;' },
+          { key: 'pipelines', label: t('layerPipelines'), icon: '&#128738;' },
+          { key: 'datacenters', label: t('layerDatacenters'), icon: '&#128421;' },
+          { key: 'military', label: t('layerMilitary'), icon: '&#9992;' },
+          { key: 'ais', label: t('layerAis'), icon: '&#128674;' },
+          { key: 'flights', label: t('layerFlights'), icon: '&#9992;' },
+          { key: 'protests', label: t('layerProtests'), icon: '&#128226;' },
+          { key: 'weather', label: t('layerWeather'), icon: '&#9928;' },
+          { key: 'outages', label: t('layerOutages'), icon: '&#128225;' },
+          { key: 'natural', label: t('layerNatural'), icon: '&#127755;' },
+          { key: 'fires', label: t('layerFires'), icon: '&#128293;' },
+          { key: 'waterways', label: t('layerWaterways'), icon: '&#9875;' },
+          { key: 'economic', label: t('layerEconomic'), icon: '&#128176;' },
+          { key: 'minerals', label: t('layerMinerals'), icon: '&#128142;' },
         ];
 
     toggles.innerHTML = `
       <div class="toggle-header">
-        <span>Layers</span>
-        <button class="layer-help-btn" title="Layer Guide">?</button>
+        <span>${t('layers')}</span>
+        <button class="layer-help-btn" title="${t('layerGuide')}">?</button>
         <button class="toggle-collapse">&#9660;</button>
       </div>
       <div class="toggle-list">
@@ -2031,7 +2102,7 @@ export class DeckGLMap {
 
     const techHelpContent = `
       <div class="layer-help-header">
-        <span>Map Layers Guide</span>
+        <span>${t('layerGuide')}</span>
         <button class="layer-help-close">×</button>
       </div>
       <div class="layer-help-content">
@@ -2060,7 +2131,7 @@ export class DeckGLMap {
 
     const fullHelpContent = `
       <div class="layer-help-header">
-        <span>Map Layers Guide</span>
+        <span>${t('layerGuide')}</span>
         <button class="layer-help-close">×</button>
       </div>
       <div class="layer-help-content">
@@ -2156,16 +2227,16 @@ export class DeckGLMap {
           { shape: shapes.square('rgb(136, 68, 255)'), label: 'Datacenter' },
         ]
       : [
-          { shape: shapes.circle('rgb(255, 68, 68)'), label: 'High Alert' },
-          { shape: shapes.circle('rgb(255, 165, 0)'), label: 'Elevated' },
-          { shape: shapes.circle('rgb(255, 255, 0)'), label: 'Monitoring' },
-          { shape: shapes.triangle('rgb(68, 136, 255)'), label: 'Base' },
-          { shape: shapes.hexagon('rgb(255, 220, 0)'), label: 'Nuclear' },
-          { shape: shapes.square('rgb(136, 68, 255)'), label: 'Datacenter' },
+          { shape: shapes.circle('rgb(255, 68, 68)'), label: t('legendHighAlert') },
+          { shape: shapes.circle('rgb(255, 165, 0)'), label: t('legendElevated') },
+          { shape: shapes.circle('rgb(255, 255, 0)'), label: t('legendMonitoring') },
+          { shape: shapes.triangle('rgb(68, 136, 255)'), label: t('legendBase') },
+          { shape: shapes.hexagon('rgb(255, 220, 0)'), label: t('legendNuclear') },
+          { shape: shapes.square('rgb(136, 68, 255)'), label: t('legendDatacenter') },
         ];
 
     legend.innerHTML = `
-      <span class="legend-label-title">LEGEND</span>
+      <span class="legend-label-title">${t('legend')}</span>
       ${legendItems.map(({ shape, label }) => `<span class="legend-item">${shape}<span class="legend-label">${label}</span></span>`).join('')}
     `;
 
@@ -2304,7 +2375,7 @@ export class DeckGLMap {
   }
 
   private resetView(): void {
-    this.setView('global');
+    this.setView('japan');
   }
 
   // Data setters - all use render() for debouncing
@@ -2389,18 +2460,17 @@ export class DeckGLMap {
     this.newsLocations = data;
     this.render();
 
-    // Start pulse timer if not running — rebuilds layers every 2s so pulse ring animates
+    // Start pulse timer if not running — only rebuilds layers every 3s (reduced from 2s)
     if (!this.newsPulseTimer && this.newsLocationFirstSeen.size > 0) {
       this.newsPulseTimer = setInterval(() => {
         const hasRecent = [...this.newsLocationFirstSeen.values()].some(t => Date.now() - t < 30_000);
-        if (hasRecent) {
-          this.deckOverlay?.setProps({ layers: this.buildLayers() });
-        } else {
+        if (!hasRecent) {
           clearInterval(this.newsPulseTimer!);
           this.newsPulseTimer = null;
-          this.deckOverlay?.setProps({ layers: this.buildLayers() });
         }
-      }, 2000);
+        // Only rebuild if not mid-interaction (render is cheap if debounced)
+        this.render();
+      }, 3000);
     }
   }
 
@@ -2870,6 +2940,18 @@ export class DeckGLMap {
   public destroy(): void {
     if (this.timestampIntervalId) {
       clearInterval(this.timestampIntervalId);
+    }
+    if (this.newsPulseTimer) {
+      clearInterval(this.newsPulseTimer);
+      this.newsPulseTimer = null;
+    }
+    if (this.clusterRafId != null) {
+      cancelAnimationFrame(this.clusterRafId);
+      this.clusterRafId = null;
+    }
+    if (this.zoomEndDebounceId) {
+      clearTimeout(this.zoomEndDebounceId);
+      this.zoomEndDebounceId = null;
     }
 
     // Clean up resize observer

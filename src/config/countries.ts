@@ -1,27 +1,14 @@
 /**
- * Tier 1 Countries - Core geopolitical focus
- * Separated to avoid circular dependencies between services
+ * Tier 1 Countries - Core Japan-focused geopolitical interest
+ * Japan + neighboring/relevant countries
  */
 
 export const TIER1_COUNTRIES: Record<string, string> = {
+  JP: 'Japan',
   US: 'United States',
-  RU: 'Russia',
   CN: 'China',
-  UA: 'Ukraine',
-  IR: 'Iran',
-  IL: 'Israel',
-  TW: 'Taiwan',
+  KR: 'South Korea',
   KP: 'North Korea',
-  SA: 'Saudi Arabia',
-  TR: 'Turkey',
-  PL: 'Poland',
-  DE: 'Germany',
-  FR: 'France',
-  GB: 'United Kingdom',
-  IN: 'India',
-  PK: 'Pakistan',
-  SY: 'Syria',
-  YE: 'Yemen',
-  MM: 'Myanmar',
-  VE: 'Venezuela',
+  RU: 'Russia',
+  TW: 'Taiwan',
 };

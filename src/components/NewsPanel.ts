@@ -1,5 +1,7 @@
 import { Panel } from './Panel';
+import { t, currentLang } from '@/i18n';
 import { WindowedList } from './VirtualList';
+import { translateBatch } from '@/services/translate';
 import type { NewsItem, ClusteredEvent, DeviationLevel, RelatedAsset, RelatedAssetContext } from '@/types';
 import { THREAT_PRIORITY, THREAT_COLORS } from '@/services/threat-classifier';
 import { formatTime } from '@/utils';
@@ -41,6 +43,9 @@ export class NewsPanel extends Panel {
   private summaryContainer: HTMLElement | null = null;
   private currentHeadlines: string[] = [];
   private isSummarizing = false;
+
+  // Headline translation cache (Japanese → current lang)
+  private titleTranslations = new Map<string, string>();
 
   constructor(id: string, title: string) {
     super({ id, title, showCount: true, trackActivity: true });
@@ -149,7 +154,7 @@ export class NewsPanel extends Panel {
     this.summaryBtn.innerHTML = '<span class="panel-summarize-spinner"></span>';
     this.summaryBtn.disabled = true;
     this.summaryContainer.style.display = 'block';
-    this.summaryContainer.innerHTML = '<div class="panel-summary-loading">Generating summary...</div>';
+    this.summaryContainer.innerHTML = `<div class="panel-summary-loading">${t('generatingSummary')}</div>`;
 
     try {
       const result = await generateSummary(this.currentHeadlines.slice(0, 8));
@@ -157,11 +162,11 @@ export class NewsPanel extends Panel {
         this.setCachedSummary(cacheKey, result.summary);
         this.showSummary(result.summary);
       } else {
-        this.summaryContainer.innerHTML = '<div class="panel-summary-error">Could not generate summary</div>';
+        this.summaryContainer.innerHTML = `<div class="panel-summary-error">${t('couldNotSummarize')}</div>`;
         setTimeout(() => this.hideSummary(), 3000);
       }
     } catch {
-      this.summaryContainer.innerHTML = '<div class="panel-summary-error">Summary failed</div>';
+      this.summaryContainer.innerHTML = `<div class="panel-summary-error">${t('summaryFailed')}</div>`;
       setTimeout(() => this.hideSummary(), 3000);
     } finally {
       this.isSummarizing = false;
@@ -229,14 +234,14 @@ export class NewsPanel extends Panel {
 
   public renderNews(items: NewsItem[]): void {
     if (items.length === 0) {
-      this.showError('No news available');
+      this.showError(t('noNewsAvailable'));
       return;
     }
 
     if (this.clusteredMode) {
       void this.renderClustersAsync(items);
     } else {
-      this.renderFlat(items);
+      void this.renderFlat(items);
     }
   }
 
@@ -244,19 +249,47 @@ export class NewsPanel extends Panel {
     const requestId = ++this.renderRequestId;
 
     try {
-      const clusters = await analysisWorker.clusterNews(items);
+      let clusters;
+      try {
+        clusters = await analysisWorker.clusterNews(items);
+      } catch {
+        // Worker failed — fall back to synchronous clustering on main thread
+        const { clusterNews } = await import('@/services/clustering');
+        clusters = clusterNews(items);
+      }
       if (requestId !== this.renderRequestId) return;
       const enriched = await enrichWithVelocityML(clusters);
+
+      // Translate headlines if not in Japanese
+      if (currentLang() !== 'ja') {
+        const titles = enriched.map(c => c.primaryTitle);
+        try {
+          const trMap = await translateBatch(titles);
+          if (requestId !== this.renderRequestId) return;
+          for (const [k, v] of trMap) this.titleTranslations.set(k, v);
+        } catch { /* ignore, show originals */ }
+      }
+
       this.renderClusters(enriched);
     } catch (error) {
       if (requestId !== this.renderRequestId) return;
       console.error('[NewsPanel] Failed to cluster news:', error);
-      this.showError('Failed to cluster news');
+      // Last resort: render flat list instead of showing error
+      void this.renderFlat(items);
     }
   }
 
-  private renderFlat(items: NewsItem[]): void {
+  private async renderFlat(items: NewsItem[]): Promise<void> {
     this.setCount(items.length);
+
+    // Translate headlines if not in Japanese
+    if (currentLang() !== 'ja') {
+      const titles = items.map(it => it.title);
+      try {
+        const trMap = await translateBatch(titles);
+        for (const [k, v] of trMap) this.titleTranslations.set(k, v);
+      } catch { /* ignore */ }
+    }
 
     const html = items
       .map(
@@ -264,9 +297,9 @@ export class NewsPanel extends Panel {
       <div class="item ${item.isAlert ? 'alert' : ''}" ${item.monitorColor ? `style="border-left-color: ${escapeHtml(item.monitorColor)}"` : ''}>
         <div class="item-source">
           ${escapeHtml(item.source)}
-          ${item.isAlert ? '<span class="alert-tag">ALERT</span>' : ''}
+          ${item.isAlert ? `<span class="alert-tag">${t('alertTag')}</span>` : ''}
         </div>
-        <a class="item-title" href="${sanitizeUrl(item.link)}" target="_blank" rel="noopener">${escapeHtml(item.title)}</a>
+        <a class="item-title" href="${sanitizeUrl(item.link)}" target="_blank" rel="noopener">${escapeHtml(this.titleTranslations.get(item.title) || item.title)}</a>
         <div class="item-time">${formatTime(item.pubDate)}</div>
       </div>
     `
@@ -344,7 +377,7 @@ export class NewsPanel extends Panel {
     showNewTag: boolean
   ): string {
     const sourceBadge = cluster.sourceCount > 1
-      ? `<span class="source-count">${cluster.sourceCount} sources</span>`
+      ? `<span class="source-count">${t('nSources').replace('{n}', String(cluster.sourceCount))}</span>`
       : '';
 
     const velocity = cluster.velocity;
@@ -357,18 +390,18 @@ export class NewsPanel extends Panel {
       ? `<span class="sentiment-badge ${velocity?.sentiment}">${sentimentIcon}</span>`
       : '';
 
-    const newTag = showNewTag ? '<span class="new-tag">NEW</span>' : '';
+    const newTag = showNewTag ? `<span class="new-tag">${t('newTag')}</span>` : '';
 
     // Propaganda risk indicator for primary source
     const primaryPropRisk = getSourcePropagandaRisk(cluster.primarySource);
     const primaryPropBadge = primaryPropRisk.risk !== 'low'
-      ? `<span class="propaganda-badge ${primaryPropRisk.risk}" title="${escapeHtml(primaryPropRisk.note || `State-affiliated: ${primaryPropRisk.stateAffiliated || 'Unknown'}`)}">${primaryPropRisk.risk === 'high' ? '⚠ State Media' : '! Caution'}</span>`
+      ? `<span class="propaganda-badge ${primaryPropRisk.risk}" title="${escapeHtml(primaryPropRisk.note || `State-affiliated: ${primaryPropRisk.stateAffiliated || 'Unknown'}`)}">${primaryPropRisk.risk === 'high' ? t('stateMedia') : t('caution')}</span>`
       : '';
 
     // Source credibility badge for primary source (T1=Wire, T2=Verified outlet)
     const primaryTier = getSourceTier(cluster.primarySource);
     const primaryType = getSourceType(cluster.primarySource);
-    const tierLabel = primaryTier === 1 ? 'Wire' : ''; // Don't show "Major" - confusing with story importance
+    const tierLabel = primaryTier === 1 ? t('wire') : ''; // Don't show "Major" - confusing with story importance
     const tierBadge = primaryTier <= 2
       ? `<span class="tier-badge tier-${primaryTier}" title="${primaryType === 'wire' ? 'Wire Service - Highest reliability' : primaryType === 'gov' ? 'Official Government Source' : 'Verified News Outlet'}">${primaryTier === 1 ? '★' : '●'}${tierLabel ? ` ${tierLabel}` : ''}</span>`
       : '';
@@ -376,7 +409,7 @@ export class NewsPanel extends Panel {
     // Build "Also reported by" section for multi-source confirmation
     const otherSources = cluster.topSources.filter(s => s.name !== cluster.primarySource);
     const topSourcesHtml = otherSources.length > 0
-      ? `<span class="also-reported">Also:</span>` + otherSources
+      ? `<span class="also-reported">${t('alsoReportedBy')}</span>` + otherSources
           .map(s => {
             const propRisk = getSourcePropagandaRisk(s.name);
             const propBadge = propRisk.risk !== 'low'
@@ -396,7 +429,7 @@ export class NewsPanel extends Panel {
       ? `
         <div class="related-assets" data-cluster-id="${escapeHtml(cluster.id)}">
           <div class="related-assets-header">
-            Related assets near ${escapeHtml(assetContext.origin.label)}
+            ${t('relatedAssetsNear')} ${escapeHtml(assetContext.origin.label)}
             <span class="related-assets-range">(${MAX_DISTANCE_KM}km)</span>
           </div>
           <div class="related-assets-list">
@@ -412,9 +445,16 @@ export class NewsPanel extends Panel {
       `
       : '';
 
-    // Category tag from threat classification
+    // Category tag from threat classification (i18n)
     const cat = cluster.threat?.category;
-    const catLabel = cat && cat !== 'general' ? cat.charAt(0).toUpperCase() + cat.slice(1) : '';
+    const catI18nMap: Record<string, string> = {
+      conflict: t('threatConflict'), protest: t('threatProtest'), disaster: t('threatDisaster'),
+      diplomatic: t('threatDiplomatic'), economic: t('threatEconomic'), terrorism: t('threatTerrorism'),
+      cyber: t('threatCyber'), health: t('threatHealth'), environmental: t('threatEnvironmental'),
+      military: t('threatMilitary'), crime: t('threatCrime'), infrastructure: t('threatInfrastructure'),
+      tech: t('threatTech'), general: '',
+    };
+    const catLabel = cat ? (catI18nMap[cat] ?? '') : '';
     const catColor = cluster.threat ? THREAT_COLORS[cluster.threat.level] : '';
     const categoryBadge = catLabel
       ? `<span class="category-tag" style="color:${catColor};border-color:${catColor}40;background:${catColor}20">${catLabel}</span>`
@@ -439,10 +479,10 @@ export class NewsPanel extends Panel {
           ${sourceBadge}
           ${velocityBadge}
           ${sentimentBadge}
-          ${cluster.isAlert ? '<span class="alert-tag">ALERT</span>' : ''}
+          ${cluster.isAlert ? `<span class="alert-tag">${t('alertTag')}</span>` : ''}
           ${categoryBadge}
         </div>
-        <a class="item-title" href="${sanitizeUrl(cluster.primaryLink)}" target="_blank" rel="noopener">${escapeHtml(cluster.primaryTitle)}</a>
+        <a class="item-title" href="${sanitizeUrl(cluster.primaryLink)}" target="_blank" rel="noopener">${escapeHtml(this.titleTranslations.get(cluster.primaryTitle) || cluster.primaryTitle)}</a>
         <div class="cluster-meta">
           <span class="top-sources">${topSourcesHtml}</span>
           <span class="item-time">${formatTime(cluster.lastUpdated)}</span>

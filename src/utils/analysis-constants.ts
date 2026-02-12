@@ -57,12 +57,21 @@ export const TOPIC_MAPPINGS: Record<string, string[]> = {
 
 // Pure utility functions that can be shared
 export function tokenize(text: string): Set<string> {
-  const words = text
-    .toLowerCase()
+  const lower = text.toLowerCase();
+  // Extract Latin words
+  const words = lower
     .replace(/[^a-z0-9\s]/g, ' ')
     .split(/\s+/)
     .filter(w => w.length > 2 && !STOP_WORDS.has(w));
-  return new Set(words);
+  const tokens = new Set(words);
+
+  // Add CJK character bi-grams for Japanese/Chinese/Korean text clustering
+  const cjk = lower.replace(/[^\u3000-\u9fff\uf900-\ufaff]/g, '');
+  for (let i = 0; i < cjk.length - 1; i++) {
+    tokens.add(cjk.substring(i, i + 2));
+  }
+
+  return tokens;
 }
 
 export function jaccardSimilarity(a: Set<string>, b: Set<string>): number {

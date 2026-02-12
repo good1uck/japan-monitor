@@ -1,4 +1,5 @@
 import { Panel } from './Panel';
+import { t } from '@/i18n';
 
 // YouTube IFrame Player API types
 type YouTubePlayer = {
@@ -45,16 +46,14 @@ interface LiveChannel {
 
 const SITE_VARIANT = import.meta.env.VITE_VARIANT || 'full';
 
-// Full variant: World news channels (24/7 live streams)
+// Japan variant: Japanese TV news channels (24/7 live streams)
 const FULL_LIVE_CHANNELS: LiveChannel[] = [
-  { id: 'bloomberg', name: 'Bloomberg', handle: '@Bloomberg', fallbackVideoId: 'iEpJwprxDdk' },
-  { id: 'sky', name: 'SkyNews', handle: '@SkyNews', fallbackVideoId: 'YDvsBbKfLPA' },
-  { id: 'euronews', name: 'Euronews', handle: '@euabortnews', fallbackVideoId: 'pykpO5kQJ98' },
-  { id: 'dw', name: 'DW', handle: '@DWNews', fallbackVideoId: 'LuKwFajn37U' },
-  { id: 'cnbc', name: 'CNBC', handle: '@CNBC', fallbackVideoId: '9NyxcX3rhQs' },
-  { id: 'france24', name: 'France24', handle: '@FRANCE24English', fallbackVideoId: 'Ap-UM1O9RBU' },
-  { id: 'alarabiya', name: 'AlArabiya', handle: '@AlArabiya', fallbackVideoId: 'n7eQejkXbnM', useFallbackOnly: true },
-  { id: 'aljazeera', name: 'AlJazeera', handle: '@AlJazeeraEnglish', fallbackVideoId: 'gCNeDWCI0vo', useFallbackOnly: true },
+  { id: 'nhk', name: 'NHK WORLD', handle: '@NHKWORLDJAPAN', fallbackVideoId: 'f0lYkdA-Gtw' },
+  { id: 'tbs', name: 'TBS NEWS', handle: '@tbsnewsdig', fallbackVideoId: '4RLPRMj90gw' },
+  { id: 'ann', name: 'ANN News', handle: '@ANNnewsCH', fallbackVideoId: 'coYw-eVU0Ks' },
+  { id: 'fnn', name: 'FNN Prime', handle: '@FNNnewsCH', fallbackVideoId: 'mDVRGEce2JI' },
+  { id: 'tvtokyo', name: 'TV Tokyo BIZ', handle: '@tvtokyobiz', fallbackVideoId: 'o0vBOPxt9oA', useFallbackOnly: true },
+  { id: 'nikkeicnbc', name: 'Nikkei CNBC', handle: '@nikkeicnbc', fallbackVideoId: 'UGfsCb0jnho', useFallbackOnly: true },
 ];
 
 // Tech variant: Tech & business channels
@@ -118,7 +117,7 @@ export class LiveNewsPanel extends Panel {
   private currentVideoId: string | null = null;
 
   constructor() {
-    super({ id: 'live-news', title: 'Live News', showCount: false, trackActivity: false });
+    super({ id: 'live-news', title: t('panelLiveNews'), showCount: false, trackActivity: false });
     this.playerElementId = `live-news-player-${Date.now()}`;
     this.element.classList.add('panel-wide');
     this.createLiveButton();
@@ -194,7 +193,7 @@ export class LiveNewsPanel extends Panel {
   private createLiveButton(): void {
     this.liveBtn = document.createElement('button');
     this.liveBtn.className = 'live-indicator-btn';
-    this.liveBtn.title = 'Toggle playback';
+    this.liveBtn.title = t('togglePlayback');
     this.updateLiveIndicator();
     this.liveBtn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -208,8 +207,8 @@ export class LiveNewsPanel extends Panel {
   private updateLiveIndicator(): void {
     if (!this.liveBtn) return;
     this.liveBtn.innerHTML = this.isPlaying
-      ? '<span class="live-dot"></span>Live'
-      : '<span class="live-dot paused"></span>Paused';
+      ? `<span class="live-dot"></span>${t('liveLabel')}`
+      : `<span class="live-dot paused"></span>${t('pausedLabel')}`;
     this.liveBtn.classList.toggle('paused', !this.isPlaying);
   }
 
@@ -223,7 +222,7 @@ export class LiveNewsPanel extends Panel {
   private createMuteButton(): void {
     this.muteBtn = document.createElement('button');
     this.muteBtn.className = 'live-mute-btn';
-    this.muteBtn.title = 'Toggle sound';
+    this.muteBtn.title = t('toggleSound');
     this.updateMuteIcon();
     this.muteBtn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -303,8 +302,8 @@ export class LiveNewsPanel extends Panel {
     this.content.innerHTML = `
       <div class="live-offline">
         <div class="offline-icon">📺</div>
-        <div class="offline-text">${channel.name} is not currently live</div>
-        <button class="offline-retry" onclick="this.closest('.panel').querySelector('.live-channel-btn.active')?.click()">Retry</button>
+        <div class="offline-text">${t('notCurrentlyLive').replace('{name}', channel.name)}</div>
+        <button class="offline-retry" onclick="this.closest('.panel').querySelector('.live-channel-btn.active')?.click()">${t('retry')}</button>
       </div>
     `;
   }

@@ -14,6 +14,18 @@ async function fetchWithTimeout(url, options, timeoutMs = 15000) {
 
 // Allowed RSS feed domains for security
 const ALLOWED_DOMAINS = [
+  // Japanese sources (direct feeds)
+  'www3.nhk.or.jp',
+  'japantoday.com',
+  'www.asahi.com',
+  'assets.wor.jp',
+  'news.yahoo.co.jp',
+  'www.japantimes.co.jp',
+  'mainichi.jp',
+  'www.yomiuri.co.jp',
+  'www.sankei.com',
+  'www.47news.jp',
+  // International
   'feeds.bbci.co.uk',
   'www.theguardian.com',
   'feeds.npr.org',

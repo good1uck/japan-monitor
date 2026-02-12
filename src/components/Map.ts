@@ -35,6 +35,7 @@ import {
   CLOUD_REGIONS,
 } from '@/config';
 import { MapPopup } from './MapPopup';
+import { t } from '@/i18n';
 import {
   updateHotspotEscalation,
   getHotspotEscalation,
@@ -46,7 +47,7 @@ import { getCountryScore } from '@/services/country-instability';
 import { getAlertsNearLocation } from '@/services/geo-convergence';
 
 export type TimeRange = '1h' | '6h' | '24h' | '48h' | '7d' | 'all';
-export type MapView = 'global' | 'america' | 'mena' | 'eu' | 'asia' | 'latam' | 'africa' | 'oceania';
+export type MapView = 'japan' | 'kanto' | 'kansai' | 'tohoku' | 'kyushu' | 'hokkaido' | 'okinawa' | 'chubu' | 'chugoku_shikoku';
 
 interface MapState {
   zoom: number;
@@ -345,9 +346,24 @@ export class MapComponent {
     ];
     const layers = SITE_VARIANT === 'tech' ? techLayers : fullLayers;
     const layerLabels: Partial<Record<keyof MapLayers, string>> = {
-      ais: 'Shipping',
-      flights: 'Delays',
-      military: 'Military',
+      conflicts: t('layerConflicts'),
+      hotspots: t('layerHotspots'),
+      sanctions: t('layerSanctions'),
+      protests: t('layerProtests'),
+      bases: t('layerBases'),
+      nuclear: t('layerNuclear'),
+      irradiators: t('layerIrradiators'),
+      military: t('layerMilitary'),
+      cables: t('layerCables'),
+      pipelines: t('layerPipelines'),
+      outages: t('layerOutages'),
+      datacenters: t('layerDatacenters'),
+      ais: t('layerAis'),
+      flights: t('layerFlights'),
+      natural: t('layerNatural'),
+      weather: t('layerWeather'),
+      economic: t('layerEconomic'),
+      waterways: t('layerWaterways'),
     };
 
     layers.forEach((layer) => {
@@ -363,7 +379,7 @@ export class MapComponent {
     const helpBtn = document.createElement('button');
     helpBtn.className = 'layer-help-btn';
     helpBtn.textContent = '?';
-    helpBtn.title = 'Layer descriptions';
+    helpBtn.title = t('layerGuide');
     helpBtn.addEventListener('click', () => this.showLayerHelp());
     toggles.appendChild(helpBtn);
 
@@ -382,7 +398,7 @@ export class MapComponent {
 
     const techHelpContent = `
       <div class="layer-help-header">
-        <span>Map Layers Guide</span>
+        <span>${t('layerGuide')}</span>
         <button class="layer-help-close">×</button>
       </div>
       <div class="layer-help-content">
@@ -411,7 +427,7 @@ export class MapComponent {
 
     const fullHelpContent = `
       <div class="layer-help-header">
-        <span>Map Layers Guide</span>
+        <span>${t('layerGuide')}</span>
         <button class="layer-help-close">×</button>
       </div>
       <div class="layer-help-content">
@@ -510,11 +526,11 @@ export class MapComponent {
     } else {
       // Geopolitical variant legend
       legend.innerHTML = `
-        <div class="map-legend-item"><span class="legend-dot high"></span>HIGH ALERT</div>
-        <div class="map-legend-item"><span class="legend-dot elevated"></span>ELEVATED</div>
-        <div class="map-legend-item"><span class="legend-dot low"></span>MONITORING</div>
-        <div class="map-legend-item"><span class="map-legend-icon conflict">⚔</span>CONFLICT</div>
-        <div class="map-legend-item"><span class="map-legend-icon earthquake">●</span>EARTHQUAKE</div>
+        <div class="map-legend-item"><span class="legend-dot high"></span>${t('legendHighAlert')}</div>
+        <div class="map-legend-item"><span class="legend-dot elevated"></span>${t('legendElevated')}</div>
+        <div class="map-legend-item"><span class="legend-dot low"></span>${t('legendMonitoring')}</div>
+        <div class="map-legend-item"><span class="map-legend-icon conflict">⚔</span>${t('layerConflicts')}</div>
+        <div class="map-legend-item"><span class="map-legend-icon earthquake">●</span>${t('layerNatural')}</div>
         <div class="map-legend-item"><span class="map-legend-icon apt">⚠</span>APT</div>
       `;
     }
@@ -2647,14 +2663,15 @@ export class MapComponent {
     // Region-specific zoom and pan settings
     // Pan: +x = west, -x = east, +y = north, -y = south
     const viewSettings: Record<MapView, { zoom: number; pan: { x: number; y: number } }> = {
-      global: { zoom: 1, pan: { x: 0, y: 0 } },
-      america: { zoom: 1.8, pan: { x: 180, y: 30 } },
-      mena: { zoom: 3.5, pan: { x: -100, y: 50 } },
-      eu: { zoom: 2.4, pan: { x: -30, y: 100 } },
-      asia: { zoom: 2.0, pan: { x: -320, y: 40 } },
-      latam: { zoom: 2.0, pan: { x: 120, y: -100 } },
-      africa: { zoom: 2.2, pan: { x: -40, y: -30 } },
-      oceania: { zoom: 2.2, pan: { x: -420, y: -100 } },
+      japan: { zoom: 3.5, pan: { x: -420, y: 50 } },
+      kanto: { zoom: 8, pan: { x: -430, y: 40 } },
+      kansai: { zoom: 8, pan: { x: -415, y: 35 } },
+      tohoku: { zoom: 7, pan: { x: -432, y: 60 } },
+      kyushu: { zoom: 7, pan: { x: -400, y: 20 } },
+      hokkaido: { zoom: 7, pan: { x: -440, y: 70 } },
+      okinawa: { zoom: 8, pan: { x: -390, y: 0 } },
+      chubu: { zoom: 7.5, pan: { x: -420, y: 45 } },
+      chugoku_shikoku: { zoom: 7.5, pan: { x: -408, y: 30 } },
     };
 
     const settings = viewSettings[view];
@@ -2746,10 +2763,10 @@ export class MapComponent {
   }
 
   public reset(): void {
-    this.state.zoom = 1;
-    this.state.pan = { x: 0, y: 0 };
-    if (this.state.view !== 'global') {
-      this.state.view = 'global';
+    this.state.zoom = 3.5;
+    this.state.pan = { x: -420, y: 50 };
+    if (this.state.view !== 'japan') {
+      this.state.view = 'japan';
       this.render();
     } else {
       this.applyTransform();

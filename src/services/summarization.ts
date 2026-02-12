@@ -6,8 +6,9 @@
 
 import { mlWorker } from './ml-worker';
 import { SITE_VARIANT } from '@/config';
+import { currentLang } from '@/i18n';
 
-export type SummarizationProvider = 'groq' | 'openrouter' | 'browser' | 'cache';
+export type SummarizationProvider = 'g4f' | 'groq' | 'openrouter' | 'browser' | 'cache';
 
 export interface SummarizationResult {
   summary: string;
@@ -16,6 +17,33 @@ export interface SummarizationResult {
 }
 
 export type ProgressCallback = (step: number, total: number, message: string) => void;
+
+async function tryG4F(headlines: string[], geoContext?: string): Promise<SummarizationResult | null> {
+  try {
+    const response = await fetch('/api/g4f-summarize', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ headlines, mode: 'brief', geoContext, variant: SITE_VARIANT, lang: currentLang() }),
+    });
+
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      if (data.fallback) return null;
+      throw new Error(`G4F error: ${response.status}`);
+    }
+
+    const data = await response.json();
+    console.log('[Summarization] G4F success:', data.model);
+    return {
+      summary: data.summary,
+      provider: 'g4f' as SummarizationProvider,
+      cached: false,
+    };
+  } catch (error) {
+    console.warn('[Summarization] G4F failed:', error);
+    return null;
+  }
+}
 
 async function tryGroq(headlines: string[], geoContext?: string): Promise<SummarizationResult | null> {
   try {
@@ -115,30 +143,16 @@ export async function generateSummary(
     return null;
   }
 
-  const totalSteps = 3;
+  const totalSteps = 1;
 
-  // Step 1: Try Groq (fast, 14.4K/day with 8b-instant + Redis cache)
-  onProgress?.(1, totalSteps, 'Connecting to Groq AI...');
-  const groqResult = await tryGroq(headlines, geoContext);
-  if (groqResult) {
-    return groqResult;
+  // Try G4F (free, no API key required) — primary and only provider in dev
+  onProgress?.(1, totalSteps, 'Connecting to AI...');
+  const g4fResult = await tryG4F(headlines, geoContext);
+  if (g4fResult) {
+    return g4fResult;
   }
 
-  // Step 2: Try OpenRouter (fallback, 50/day + Redis cache)
-  onProgress?.(2, totalSteps, 'Trying OpenRouter...');
-  const openRouterResult = await tryOpenRouter(headlines, geoContext);
-  if (openRouterResult) {
-    return openRouterResult;
-  }
-
-  // Step 3: Try Browser T5 (local, unlimited but slower)
-  onProgress?.(3, totalSteps, 'Loading local AI model...');
-  const browserResult = await tryBrowserT5(headlines);
-  if (browserResult) {
-    return browserResult;
-  }
-
-  console.warn('[Summarization] All providers failed');
+  console.warn('[Summarization] G4F failed');
   return null;
 }
 

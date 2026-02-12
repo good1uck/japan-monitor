@@ -20,48 +20,32 @@ interface OperatorHomeRegions {
   alertThreshold: number; // minimum aircraft to trigger alert when outside home
 }
 
-// Sensitive regions where foreign military concentration is notable
+// Sensitive regions relevant to Japan security
 const SENSITIVE_REGIONS: GeoRegion[] = [
-  // Middle East / Iran area
-  { id: 'persian-gulf', name: 'Persian Gulf', lat: 26.5, lon: 52.0, radiusKm: 600 },
-  { id: 'strait-hormuz', name: 'Strait of Hormuz', lat: 26.5, lon: 56.5, radiusKm: 300 },
-  { id: 'iran-border', name: 'Iran Border Region', lat: 33.0, lon: 47.0, radiusKm: 400 },
-  // Eastern Europe / Russia borders
-  { id: 'baltics', name: 'Baltic Region', lat: 56.0, lon: 24.0, radiusKm: 400 },
-  { id: 'poland-border', name: 'Poland-Belarus Border', lat: 52.5, lon: 23.5, radiusKm: 300 },
-  { id: 'black-sea', name: 'Black Sea', lat: 43.5, lon: 34.0, radiusKm: 500 },
-  { id: 'kaliningrad', name: 'Kaliningrad Region', lat: 54.7, lon: 20.5, radiusKm: 250 },
-  // Asia-Pacific
+  // Japan direct
+  { id: 'senkaku', name: 'Senkaku / East China Sea', lat: 25.7, lon: 123.5, radiusKm: 300 },
+  { id: 'tsushima', name: 'Tsushima Strait', lat: 34.5, lon: 129.5, radiusKm: 200 },
+  { id: 'okinawa-area', name: 'Okinawa Area', lat: 26.5, lon: 128.0, radiusKm: 300 },
+  { id: 'hokkaido-north', name: 'Northern Hokkaido / Kuril', lat: 45.0, lon: 147.0, radiusKm: 400 },
+  // Regional
   { id: 'taiwan-strait', name: 'Taiwan Strait', lat: 24.5, lon: 119.5, radiusKm: 400 },
   { id: 'south-china-sea', name: 'South China Sea', lat: 14.0, lon: 114.0, radiusKm: 800 },
   { id: 'korean-dmz', name: 'Korean DMZ', lat: 38.0, lon: 127.0, radiusKm: 300 },
   { id: 'japan-sea', name: 'Sea of Japan', lat: 40.0, lon: 135.0, radiusKm: 500 },
-  // Arctic / Alaska
-  { id: 'alaska-adiz', name: 'Alaska ADIZ', lat: 62.0, lon: -165.0, radiusKm: 600 },
-  { id: 'arctic-russia', name: 'Arctic (Russian Side)', lat: 72.0, lon: 70.0, radiusKm: 800 },
-  // Mediterranean / Libya
-  { id: 'east-med', name: 'Eastern Mediterranean', lat: 34.5, lon: 33.0, radiusKm: 500 },
-  { id: 'libya-coast', name: 'Libya Coast', lat: 32.5, lon: 15.0, radiusKm: 400 },
-  // Africa
-  { id: 'horn-africa', name: 'Horn of Africa', lat: 10.0, lon: 45.0, radiusKm: 600 },
-  { id: 'sahel', name: 'Sahel Region', lat: 15.0, lon: 5.0, radiusKm: 800 },
-  // South America
-  { id: 'venezuela', name: 'Venezuela', lat: 8.0, lon: -66.0, radiusKm: 500 },
+  // Wider Pacific
+  { id: 'guam-area', name: 'Guam / Mariana Islands', lat: 13.5, lon: 144.8, radiusKm: 500 },
+  { id: 'philippine-sea', name: 'Philippine Sea', lat: 20.0, lon: 135.0, radiusKm: 600 },
 ];
 
-// Define home regions for major military operators
+// Define home regions for major military operators relevant to Japan
 const OPERATOR_HOMES: OperatorHomeRegions[] = [
-  { operator: 'usaf', country: 'USA', homeRegions: ['alaska-adiz'], alertThreshold: 2 },
-  { operator: 'usn', country: 'USA', homeRegions: ['alaska-adiz'], alertThreshold: 2 },
-  { operator: 'usmc', country: 'USA', homeRegions: ['alaska-adiz'], alertThreshold: 2 },
-  { operator: 'usa', country: 'USA', homeRegions: ['alaska-adiz'], alertThreshold: 2 },
-  { operator: 'vks', country: 'Russia', homeRegions: ['kaliningrad', 'arctic-russia', 'black-sea'], alertThreshold: 2 },
-  { operator: 'plaaf', country: 'China', homeRegions: ['taiwan-strait', 'south-china-sea'], alertThreshold: 2 },
-  { operator: 'plan', country: 'China', homeRegions: ['taiwan-strait', 'south-china-sea'], alertThreshold: 2 },
-  { operator: 'iaf', country: 'Israel', homeRegions: ['east-med', 'iran-border'], alertThreshold: 2 },
-  { operator: 'raf', country: 'UK', homeRegions: ['baltics', 'black-sea'], alertThreshold: 3 },
-  { operator: 'faf', country: 'France', homeRegions: ['sahel', 'east-med', 'libya-coast'], alertThreshold: 3 },
-  { operator: 'gaf', country: 'Germany', homeRegions: ['baltics'], alertThreshold: 3 },
+  { operator: 'usaf', country: 'USA', homeRegions: ['guam-area'], alertThreshold: 2 },
+  { operator: 'usn', country: 'USA', homeRegions: ['guam-area'], alertThreshold: 2 },
+  { operator: 'usmc', country: 'USA', homeRegions: ['okinawa-area'], alertThreshold: 2 },
+  { operator: 'plaaf', country: 'China', homeRegions: ['taiwan-strait', 'south-china-sea', 'senkaku'], alertThreshold: 2 },
+  { operator: 'plan', country: 'China', homeRegions: ['taiwan-strait', 'south-china-sea', 'senkaku'], alertThreshold: 2 },
+  { operator: 'vks', country: 'Russia', homeRegions: ['hokkaido-north', 'japan-sea'], alertThreshold: 2 },
+  { operator: 'kpaaf', country: 'North Korea', homeRegions: ['korean-dmz', 'japan-sea'], alertThreshold: 1 },
 ];
 
 export interface ForeignPresenceAlert {
@@ -110,43 +94,36 @@ export interface TheaterActivity {
 
 const THEATERS: MilitaryTheater[] = [
   {
-    id: 'middle-east',
-    name: 'Middle East / Persian Gulf',
-    baseIds: ['al_udeid', 'ali_al_salem_air_base', 'camp_arifjan', 'camp_buehring', 'kuwait_naval_base',
-              'naval_support_activity_bahrain', 'isa_air_base', 'masirah_aira_base', 'rafo_thumrait',
-              'al_dhafra_air_base', 'port_of_jebel_ali', 'fujairah_naval_base', 'prince_sultan_air_base',
-              'ain_assad_air_base', 'camp_victory', 'naval_support_facility_diego_garcia'],
-    centerLat: 27.0,
-    centerLon: 50.0,
+    id: 'japan-mainland',
+    name: 'Japan Mainland',
+    baseIds: ['yokota', 'yokosuka_naval_base', 'camp_zama', 'misawa', 'atsugi',
+              'iwakuni', 'sasebo_naval_base', 'iruma', 'hyakuri', 'komatsu',
+              'chitose', 'nyutabaru', 'tsuiki', 'naha'],
+    centerLat: 36.0,
+    centerLon: 138.0,
   },
   {
-    id: 'europe-east',
-    name: 'Eastern Europe',
-    baseIds: ['camp_bondsteel', 'aitos_logistics_center', 'bezmer', 'graf_ignatievo'],
-    centerLat: 45.0,
-    centerLon: 25.0,
+    id: 'okinawa',
+    name: 'Okinawa / Ryukyu',
+    baseIds: ['kadena_air_base', 'fleet_activities_okinawa', 'camp_foster',
+              'camp_schwab', 'camp_hansen', 'futenma', 'white_beach_naval'],
+    centerLat: 26.3,
+    centerLon: 127.8,
   },
   {
-    id: 'europe-west',
-    name: 'Western Europe',
-    baseIds: ['ramstein', 'spangdahlem', 'usag_stuttgart', 'raf_lakenheath', 'raf_mildenhall', 'aviano'],
-    centerLat: 50.0,
-    centerLon: 8.0,
+    id: 'korea-theater',
+    name: 'Korean Peninsula',
+    baseIds: ['osan_air_base', 'kunsan_ab', 'us_army_garrison_humphreys',
+              'camp_casey', 'camp_humphreys'],
+    centerLat: 36.0,
+    centerLon: 127.0,
   },
   {
-    id: 'pacific-west',
-    name: 'Western Pacific',
-    baseIds: ['kadena_air_base', 'camp_fuji', 'fleet_activities_okinawa', 'yokota', 'misawsa',
-              'osan_air_base', 'kunsan_ab', 'us_army_garrison_humphreys', 'andersen_air_force_base'],
-    centerLat: 30.0,
-    centerLon: 130.0,
-  },
-  {
-    id: 'africa-horn',
-    name: 'Horn of Africa',
-    baseIds: ['camp_lemonnier', 'contingency_location_garoua', 'niger_air_base_201'],
-    centerLat: 10.0,
-    centerLon: 40.0,
+    id: 'pacific-islands',
+    name: 'Pacific Islands (Guam / Mariana)',
+    baseIds: ['andersen_air_force_base', 'naval_base_guam', 'tinian_divert'],
+    centerLat: 14.0,
+    centerLon: 145.0,
   },
 ];
 

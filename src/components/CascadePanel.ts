@@ -1,5 +1,6 @@
 import { Panel } from './Panel';
 import { escapeHtml } from '@/utils/sanitize';
+import { t } from '@/i18n';
 import {
   buildDependencyGraph,
   calculateCascade,
@@ -21,7 +22,7 @@ export class CascadePanel extends Panel {
   constructor() {
     super({
       id: 'cascade',
-      title: 'Infrastructure Cascade',
+      title: t('panelCascade'),
       showCount: true,
       trackActivity: true,
       infoTooltip: `<strong>Cascade Analysis</strong>
@@ -94,9 +95,10 @@ export class CascadePanel extends Panel {
 
   private renderSelector(): string {
     const nodes = this.getFilteredNodes();
+    const filterLabels: Record<string, string> = { cable: t('cables'), pipeline: t('pipelines'), port: t('ports'), chokepoint: t('chokepoints') };
     const filterButtons = ['cable', 'pipeline', 'port', 'chokepoint'].map(f =>
       `<button class="cascade-filter-btn ${this.filter === f ? 'active' : ''}" data-filter="${f}">
-        ${this.getNodeTypeEmoji(f)} ${f.charAt(0).toUpperCase() + f.slice(1)}s
+        ${this.getNodeTypeEmoji(f)} ${filterLabels[f]}
       </button>`
     ).join('');
 
@@ -110,11 +112,11 @@ export class CascadePanel extends Panel {
       <div class="cascade-selector">
         <div class="cascade-filters">${filterButtons}</div>
         <select class="cascade-select" ${nodes.length === 0 ? 'disabled' : ''}>
-          <option value="">Select ${this.filter}...</option>
+          <option value="">${t('selectInfra').replace('{type}', this.filter)}</option>
           ${nodeOptions}
         </select>
         <button class="cascade-analyze-btn" ${!this.selectedNode ? 'disabled' : ''}>
-          Analyze Impact
+          ${t('analyzeImpact')}
         </button>
       </div>
     `;
@@ -134,12 +136,12 @@ export class CascadePanel extends Panel {
             ${c.affectedCapacity > 0 ? `<span class="cascade-capacity">${Math.round(c.affectedCapacity * 100)}% capacity</span>` : ''}
           </div>
         `).join('')
-      : '<div class="empty-state">No country impacts detected</div>';
+      : `<div class="empty-state">${t('noCountryImpacts')}</div>`;
 
     const redundanciesHtml = redundancies && redundancies.length > 0
       ? `
         <div class="cascade-section">
-          <div class="cascade-section-title">Alternative Routes</div>
+          <div class="cascade-section-title">${t('alternativeRoutes')}</div>
           ${redundancies.map(r => `
             <div class="cascade-redundancy">
               <span class="cascade-redundancy-name">${escapeHtml(r.name)}</span>
@@ -158,7 +160,7 @@ export class CascadePanel extends Panel {
           <span class="cascade-source-type">${source.type}</span>
         </div>
         <div class="cascade-section">
-          <div class="cascade-section-title">Countries Affected (${countriesAffected.length})</div>
+          <div class="cascade-section-title">${t('countriesAffected', countriesAffected.length)}</div>
           <div class="cascade-countries">${countriesHtml}</div>
         </div>
         ${redundanciesHtml}
@@ -188,7 +190,7 @@ export class CascadePanel extends Panel {
       <div class="cascade-panel">
         ${statsHtml}
         ${this.renderSelector()}
-        ${this.cascadeResult ? this.renderCascadeResult() : '<div class="cascade-hint">Select infrastructure to analyze cascade impact</div>'}
+        ${this.cascadeResult ? this.renderCascadeResult() : `<div class="cascade-hint">${t('selectInfraHint')}</div>`}
       </div>
     `;
 
